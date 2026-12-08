@@ -1,5 +1,6 @@
 "use server";
 
+import { demoBlockedResult } from "@/lib/demo";
 import { requirePerm } from "@/lib/guard";
 import { getOrg, orgContext } from "@/lib/org";
 import { db, fixedAssets, journalEntries, journalLines, bankAccounts } from "@/db";
@@ -196,6 +197,7 @@ export async function disposeAssetAction(
   proceedsCents: number,
   bankAccountId?: number
 ): Promise<{ success?: true; error?: string }> {
+  { const __demo = await demoBlockedResult("disposing assets"); if (__demo) return __demo; }
   try {
     await requirePerm("fixed_assets");
     const o = await getOrg();

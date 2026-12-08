@@ -1,5 +1,6 @@
 "use server";
 
+import { assertNotDemoGuest } from "@/lib/demo";
 import {
   db,
   org,
@@ -334,6 +335,7 @@ export async function completeReconciliation(recId: number) {
 }
 
 export async function cancelReconciliation(recId: number) {
+  await assertNotDemoGuest("cancelling reconciliations");
   return withOrg(async () => {
     const orgId = currentOrgId();
     // Clear the session pointer on every ticked line (any status) — leaving a
@@ -532,6 +534,7 @@ export async function setRecurringActive(id: number, active: boolean) {
 }
 
 export async function deleteRecurringTemplate(id: number) {
+  await assertNotDemoGuest("deleting");
   return withOrg(async () => {
     await db
       .delete(recurringTemplates)

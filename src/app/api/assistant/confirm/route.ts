@@ -26,6 +26,10 @@ const TOOL_MODULE: Record<string, AuditModule> = {
 export async function POST(req: NextRequest) {
   const access = await getAccess();
   if (!access) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+  {
+    const { isDemoGuest } = await import("@/lib/demo");
+    if (isDemoGuest(access)) return NextResponse.json({ error: "The assistant is switched off in the demo company." }, { status: 403 });
+  }
 
   const { tool, args } = await req.json();
   const writeTool = findWriteTool(tool);

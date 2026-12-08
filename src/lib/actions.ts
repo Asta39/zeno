@@ -1,4 +1,5 @@
 "use server";
+import { assertNotDemoGuest, assertDocNotLocked, demoBlockedResult, isDemoOrg } from "@/lib/demo";
 import crypto from "crypto";
 import { getAccess } from "@/lib/access";
 
@@ -1041,7 +1042,8 @@ async function _issueClaimedDocument(doc: typeof documents.$inferSelect) {
       // OSCU/reseller integration is in place). When off, no CU number/QR is
       // generated and the eTIMS blocks on views/PDFs stay hidden. See
       // src/lib/features.ts and src/lib/etims.ts — nothing is removed.
-      if (ETIMS_ENABLED) {
+      // Never sign with KRA for the public demo company.
+      if (ETIMS_ENABLED && !isDemoOrg(currentOrgId())) {
         const o = await getOrg();
         const buyer = doc.contactId
           ? (await db.select().from(contacts).where(and(eq(contacts.orgId, currentOrgId()), eq(contacts.id, doc.contactId))).limit(1))[0]
@@ -1694,6 +1696,7 @@ export async function saveOrg(data: {
   logoUrl?: string;
   brandColor?: string;
 }) {
+  await assertNotDemoGuest("changing company settings");
   const user = await getUser();
   if (!user) throw new Error("Not authenticated");
   await db.update(org).set(data).where(eq(org.userId, user.id));
@@ -1736,6 +1739,7 @@ export async function saveOrgProfile(data: {
   nextInvoiceNo?: number;
   nextQuoteNo?: number;
 }) {
+  await assertNotDemoGuest("changing company settings");
   const user = await getUser();
   if (!user) throw new Error("Not authenticated");
   
@@ -1920,6 +1924,9 @@ export async function adjustStock(itemId: number, qtyDelta: number, unitCostCent
   return result;
 }
 export async function saveDocument(data: Parameters<typeof _saveDocument>[0]) {
+  if (data.id) await assertDocNotLocked(data.id);
+  // A credit note against the tour invoice would break the story for the next visitor.
+  if (data.type === "credit_note" && data.sourceInvoiceId) await assertDocNotLocked(data.sourceInvoiceId);
   // Only enforced here, not inside _saveDocument itself — convertPoToBill
   // calls _saveDocument directly, and old POs created before purchase orders
   // collected this must still be able to convert without being blocked.
@@ -2077,6 +2084,7 @@ async function _rejectPendingSpend(docId: number, note: string, options?: { bypa
 
 /** Approve a bill or expense pending approval and post it to the ledger. */
 export async function approveSpendAction(docId: number) {
+  await assertNotDemoGuest("approving spending");
   return withOrg(async () => {
     const claimed = await _approvePendingSpend(docId);
     await logAudit({ action: "approve", module: spendModule(claimed.type), recordId: docId, recordLabel: claimed.number });
@@ -2086,6 +2094,7 @@ export async function approveSpendAction(docId: number) {
 
 /** Reject a bill or expense pending approval, sending it back to draft with a note for the submitter. */
 export async function rejectSpendAction(docId: number, note: string) {
+  await assertNotDemoGuest("approving spending");
   return withOrg(async () => {
     const claimed = await _rejectPendingSpend(docId, note);
     await logAudit({ action: "reject", module: spendModule(claimed.type), recordId: docId, recordLabel: claimed.number, detail: note || undefined });
@@ -2094,6 +2103,7 @@ export async function rejectSpendAction(docId: number, note: string) {
 }
 
 export async function approveBillAction(docId: number) {
+  await assertNotDemoGuest("approving bills");
   return approveSpendAction(docId);
 }
 
@@ -2102,6 +2112,7 @@ export async function rejectBillAction(docId: number, note: string) {
 }
 
 export async function respondToApprovalRequestAction(token: string, decision: "approved" | "rejected", note?: string) {
+  await assertNotDemoGuest("approving spending");
   const row = await getApprovalRequestByToken(token);
   if (!row) return { error: "This approval link is no longer valid." };
 
@@ -2248,6 +2259,7 @@ async function executeBillGatewayPayout(orgId: number, docId: number, billPayout
 }
 
 export async function payApprovedBillGatewayAction(token: string): Promise<{ success?: true; error?: string }> {
+  { const __demo = await demoBlockedResult("paying out money"); if (__demo) return __demo; }
   const row = await getApprovalRequestAnyState(token);
   if (!row) return { error: "This approval link is no longer valid." };
   if (row.req.decision !== "approved") return { error: "This bill hasn't been approved through this link yet." };
@@ -2261,6 +2273,7 @@ export async function payApprovedBillGatewayAction(token: string): Promise<{ suc
 }
 
 export async function voidDoc(docId: number) {
+  await assertNotDemoGuest("voiding documents");
   const [doc] = await db.select({ number: documents.number, type: documents.type }).from(documents).where(eq(documents.id, docId)).limit(1);
   const result = await withOrg(() => _voidDoc(docId));
   await logAudit({ action: "void", module: doc ? DOC_MODULE[doc.type] : "invoices", recordId: docId, recordLabel: doc?.number });
@@ -2271,6 +2284,7 @@ export async function voidDoc(docId: number) {
  *  posting.ts for the ledger-reversal detail) — the one exception to "invoices
  *  don't get a Void button", scoped to before any payment has touched it. */
 export async function voidInvoiceToDraftAction(docId: number): Promise<{ success?: true; error?: string }> {
+  { const __demo = await demoBlockedResult("voiding documents"); if (__demo) return __demo; }
   const [doc] = await db.select({ number: documents.number, type: documents.type }).from(documents).where(eq(documents.id, docId)).limit(1);
   try {
     await withOrg(() => voidInvoiceToDraft(docId, todayISO()), { requireWrite: true });
@@ -2307,6 +2321,7 @@ async function _deleteDraftDoc(docId: number) {
 }
 
 export async function deleteDraftDoc(docId: number) {
+  await assertNotDemoGuest("deleting documents");
   const [doc] = await db.select({ number: documents.number, type: documents.type }).from(documents).where(eq(documents.id, docId)).limit(1);
   await withOrg(() => _deleteDraftDoc(docId));
   await logAudit({ action: "delete", module: doc ? DOC_MODULE[doc.type] : "invoices", recordId: docId, recordLabel: doc?.number });
@@ -2415,6 +2430,7 @@ export async function convertQuoteToInvoice(quoteId: number) {
   return invId;
 }
 export async function recordPayment(data: Parameters<typeof _recordPayment>[0]) {
+  await assertDocNotLocked(data.documentId);
   const paymentId = await withOrg(() => _recordPayment(data));
   await logAudit({
     action: data.direction === "out" ? "pay_out" : "receive",
@@ -2626,6 +2642,7 @@ async function _importBankTransactions(
 }
 
 export async function createCreditNoteFromInvoice(invoiceId: number) {
+  await assertDocNotLocked(invoiceId);
   return withOrg(() => _createCreditNoteFromInvoice(invoiceId));
 }
 export async function convertPoToBill(poId: number, lineQtys?: Record<number, number>) {
@@ -2672,6 +2689,7 @@ export async function listCategorizationRules() {
 }
 
 export async function deleteCategorizationRule(ruleId: number) {
+  await assertNotDemoGuest("deleting rules");
   return withOrg(async () => {
     const { deleteRule } = await import("./categorization");
     await deleteRule(ruleId);

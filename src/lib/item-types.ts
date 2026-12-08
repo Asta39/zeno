@@ -1,5 +1,6 @@
 "use server";
 
+import { assertNotDemoGuest } from "@/lib/demo";
 import { db, itemTypes, items } from "@/db";
 import { eq, and, asc, ne } from "drizzle-orm";
 import { withOrg, currentOrgId } from "@/lib/org";
@@ -92,6 +93,7 @@ export async function updateItemTypeAction(id: number, name: string, isGroupMand
 }
 
 export async function deleteItemTypeAction(id: number) {
+  await assertNotDemoGuest("deleting");
   return withOrg(async () => {
     await assertIsAdmin();
     const orgId = currentOrgId();

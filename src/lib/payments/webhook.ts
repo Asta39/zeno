@@ -288,6 +288,24 @@ export async function reconcileUnconfirmedKopoKopoIncomingPayments(olderThanMinu
   return { checked: rows.length, confirmed, reversed, stillPending, errors };
 }
 
+/** Demo company only: complete a simulated STK push as if the customer had
+ *  entered their PIN, through the same code path a real callback uses. */
+export async function applySimulatedDemoPayment(orgId: number, gatewayId: GatewayId, requestRef: string, amountCents: number, payerPhone: string): Promise<WebhookOutcome> {
+  const { isDemoOrg, runAsDemoSystem } = await import("@/lib/demo");
+  if (!isDemoOrg(orgId)) throw new Error("Simulated payments are only allowed in the demo company");
+  const code = `SL${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+  return runAsDemoSystem(() => applyInbound(orgId, gatewayId, {
+    providerRef: code,
+    requestRef,
+    direction: "in",
+    amountCents,
+    payerPhone,
+    payerName: "Demo customer",
+    paidAt: new Date().toISOString(),
+    raw: { simulated: true, requestRef, code },
+  }));
+}
+
 async function applyInbound(orgId: number, gatewayId: GatewayId, inbound: InboundPayment): Promise<WebhookOutcome> {
   const direction = inbound.direction ?? "in";
   // 1. Reconcile against a pending STK-push event when we have the request ref.

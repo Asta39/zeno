@@ -1,5 +1,7 @@
 "use server";
 
+import { assertNotDemoGuest, isDemoOrg, maskPhone } from "@/lib/demo";
+import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 import { requirePerm } from "@/lib/guard";
 import { getGateway } from "@/lib/payments/gateway";
@@ -67,6 +69,17 @@ export async function requestPaymentAction(documentId: number, phone: string, am
       createdAt: new Date().toISOString(),
     }).onConflictDoNothing({ target: [paymentEvents.gatewayId, paymentEvents.providerRef] });
 
+    // Demo company: no real phone is prompted. Wait as long as a customer
+    // typically takes to enter their PIN, then complete it the way a real
+    // callback would, so the invoice really turns Paid.
+    if (isDemoOrg(o.id)) {
+      await new Promise((r) => setTimeout(r, 3500));
+      const { applySimulatedDemoPayment } = await import("@/lib/payments/webhook");
+      await applySimulatedDemoPayment(o.id, gatewayId as "mpesa_daraja" | "kopokopo", result.providerRef, amountCents, phone);
+      revalidatePath(`/sales/invoices/${documentId}`);
+      return { success: true, demo: true, message: `Demo: prompt "sent" to ${maskPhone(phone)} and paid. No real phone was contacted.` };
+    }
+
     return { success: true };
   } catch (err: any) {
     if (isNextRedirect(err)) throw err;
@@ -75,6 +88,7 @@ export async function requestPaymentAction(documentId: number, phone: string, am
 }
 
 export async function payOutAction(documentId: number, destination: string, destinationType: "phone" | "till" | "paybill", amountCents: number, gatewayId: string, accountNumber?: string) {
+  await assertNotDemoGuest("paying out money");
   try {
     await requirePerm("can_payout");
     const o = await getOrg();

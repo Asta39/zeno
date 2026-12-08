@@ -595,6 +595,12 @@ export function DocActions({
                   const res = await requestPaymentAction(doc.id, gwPhone, amt, gwId);
                   if (res && "error" in res && res.error) throw new Error(res.error);
                   setShowRequestPayment(false);
+                  if (res && "demo" in res && res.demo) {
+                    // Demo company: the payment was simulated and is already applied.
+                    window.dispatchEvent(new CustomEvent("zeno-demo-paid"));
+                    router.refresh();
+                    return;
+                  }
                   alert("Payment request sent to customer's phone!");
                 })
               }

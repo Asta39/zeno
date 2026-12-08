@@ -25,6 +25,8 @@ export function normalizeKePhone(raw: string): string | null {
 }
 
 export async function getOrgSmsConfig(orgId: number): Promise<SmsProviderConfig | null> {
+  const { isDemoOrg } = await import("../demo");
+  if (isDemoOrg(orgId)) return null; // the demo company never sends SMS
   const [row] = await db.select().from(smsSettings).where(eq(smsSettings.orgId, orgId));
   if (!row || !row.enabled) return null;
   return { provider: row.provider, config: decryptConfig(row.configJson) };

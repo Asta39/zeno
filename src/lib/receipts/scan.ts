@@ -1,5 +1,6 @@
 "use server";
 
+import { demoBlockedResult } from "@/lib/demo";
 import crypto from "crypto";
 import { withOrg, currentOrgId } from "@/lib/org";
 import { requirePerm } from "@/lib/guard";
@@ -79,6 +80,7 @@ export async function scanReceiptAction(
   base64Image: string,
   mimeType: string
 ): Promise<{ receiptPath: string; fields: ScannedReceiptFields } | { error: string }> {
+  { const __demo = await demoBlockedResult("receipt scanning"); if (__demo) return __demo; }
   try {
     return await withOrg(async () => {
       await requirePerm("expense_claims");

@@ -1,5 +1,6 @@
 "use server";
 
+import { assertNotDemoGuest } from "@/lib/demo";
 import { db, teamAnnouncements } from "@/db";
 import { eq, and, desc } from "drizzle-orm";
 import { withOrg, currentOrgId } from "@/lib/org";
@@ -54,6 +55,7 @@ export async function createAnnouncementAction(data: { title: string; body: stri
 }
 
 export async function deleteAnnouncementAction(id: number) {
+  await assertNotDemoGuest("deleting");
   return withOrg(async () => {
     await requirePerm("announcements");
     const access = await getAccess();

@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const BUCKET = "org-backups";
+export const BUCKET = "org-backups";
 
 /** Every table that carries an org_id column, auto-derived from schema.ts at
  *  the time this was written (grep: `export const X = pgTable("Y", { ...
@@ -101,7 +101,7 @@ function backupPath(orgId: number, timestamp: string): string {
 
 /** Ensures the private storage bucket exists — createBucket is idempotent
  *  enough for our purposes (errors on "already exists" are swallowed). */
-async function ensureBucket() {
+export async function ensureBucket() {
   const supabase = createAdminClient();
   const { error } = await supabase.storage.createBucket(BUCKET, { public: false });
   if (error && !/already exists/i.test(error.message)) throw error;
@@ -139,7 +139,10 @@ export async function runAllOrgBackups(): Promise<{ orgsBackedUp: number; failur
   let orgsBackedUp = 0;
   const failures: { orgId: number; error: string }[] = [];
 
+  const { isDemoOrg } = await import("./demo");
   for (const o of orgs) {
+    // The demo company is reset nightly from its golden snapshot instead.
+    if (isDemoOrg(o.id)) continue;
     try {
       await runOrgBackup(o.id);
       orgsBackedUp++;

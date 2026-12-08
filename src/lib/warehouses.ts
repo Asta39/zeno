@@ -1,5 +1,6 @@
 "use server";
 
+import { assertNotDemoGuest } from "@/lib/demo";
 import { db, warehouses, stockLots } from "@/db";
 import { eq, and, ne } from "drizzle-orm";
 import { withOrg, currentOrgId } from "@/lib/org";
@@ -63,6 +64,7 @@ export async function setDefaultWarehouseAction(id: number) {
 }
 
 export async function archiveWarehouseAction(id: number, archived: boolean) {
+  await assertNotDemoGuest("archiving");
   return withOrg(async () => {
     await requirePerm("items");
     const orgId = currentOrgId();

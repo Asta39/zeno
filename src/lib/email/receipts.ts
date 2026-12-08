@@ -9,6 +9,8 @@ export async function sendPaymentReceipt(paymentId: number) {
   // Fetch payment, invoice, and contact
   const [payment] = await db.select().from(payments).where(eq(payments.id, paymentId));
   if (!payment || !payment.documentId) return;
+  const { isDemoOrg } = await import("../demo");
+  if (isDemoOrg(payment.orgId)) return; // the demo company never emails
 
   const [doc] = await db.select().from(documents).where(eq(documents.id, payment.documentId));
   if (!doc) return;

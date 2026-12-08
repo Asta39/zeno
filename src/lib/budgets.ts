@@ -1,5 +1,6 @@
 "use server";
 
+import { assertNotDemoGuest } from "@/lib/demo";
 import { db, budgets, budgetLines, accounts } from "@/db";
 import { eq, and, inArray, desc } from "drizzle-orm";
 import { withOrg, currentOrgId } from "@/lib/org";
@@ -25,6 +26,7 @@ export async function createBudgetAction(data: { name: string; fiscalYear: strin
 }
 
 export async function deleteBudgetAction(id: number) {
+  await assertNotDemoGuest("deleting");
   return withOrg(async () => {
     await requirePerm("accountant");
     const orgId = currentOrgId();

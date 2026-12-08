@@ -1,3 +1,4 @@
+import { assertNotDemoGuest } from "@/lib/demo";
 import { db, categorizationRules, bankTransactions } from "@/db";
 import { and, eq, desc } from "drizzle-orm";
 import { currentOrgId } from "./org";
@@ -73,6 +74,7 @@ export async function listRules() {
 }
 
 export async function deleteRule(ruleId: number) {
+  await assertNotDemoGuest("deleting rules");
   await db
     .delete(categorizationRules)
     .where(and(eq(categorizationRules.orgId, currentOrgId()), eq(categorizationRules.id, ruleId)));

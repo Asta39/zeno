@@ -20,6 +20,8 @@ const PUBLIC_PATHS = [
   // Public pricing page's one-time-purchase lead form — submitted before
   // any account/org exists.
   "/api/purchase-request",
+  // Public demo company entry/exit (docs/DEMO-SANDBOX.md)
+  "/demo",
 ];
 
 /** Exact-match public paths — startsWith would also match every real app
@@ -29,6 +31,24 @@ const PUBLIC_PATHS = [
  *  crawlers to /login instead of serving actual robots/sitemap content —
  *  the site had zero pages indexed by Google as a direct result. */
 const PUBLIC_EXACT_PATHS = ["/", "/robots.txt", "/sitemap.xml"];
+
+/** True for a top-level page load the visitor started (address bar, plain
+ *  link, form GET), including one the service worker forwards. False for
+ *  the service worker's own fetches, Next prefetches, RSC requests and
+ *  server actions. curl sends no Sec-Fetch headers and counts
+ *  as a page load. */
+export function isPageNavigation(request: NextRequest): boolean {
+  if (request.method !== "GET") return false;
+  const h = request.headers;
+  if (h.get("next-action") || h.get("rsc") || h.get("next-router-prefetch") || h.get("purpose") === "prefetch") return false;
+  // Sec-Fetch-Mode, not Sec-Fetch-Dest: once the service worker controls the
+  // page it forwards a link click with dest "empty" but mode "navigate",
+  // while its own background fetches use mode "cors".
+  const mode = h.get("sec-fetch-mode");
+  if (mode !== null) return mode === "navigate";
+  const dest = h.get("sec-fetch-dest");
+  return dest === null || dest === "document";
+}
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -66,6 +86,19 @@ export async function updateSession(request: NextRequest) {
     // Not logged in → redirect to /login
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    return NextResponse.redirect(url);
+  }
+
+  // A demo visitor heading back to the site, signup or login leaves the
+  // shared guest session first, instead of being bounced into the app.
+  // Only for a real page load: the service worker pre-caches "/" in the
+  // background, and Next prefetches and server actions also pass through
+  // here. Sending those to /demo/exit signed visitors out a second after
+  // they landed.
+  if (user && request.cookies.get("zeno_demo")?.value && isPageNavigation(request) && (pathname === "/login" || pathname === "/signup" || pathname === "/")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/demo/exit";
+    url.search = `?to=${encodeURIComponent(pathname)}`;
     return NextResponse.redirect(url);
   }
 

@@ -21,6 +21,10 @@ import { BlurToggleSwitch } from "@/components/BlurToggleSwitch";
 import { BlurScope } from "@/components/BlurScope";
 import { BackButton } from "@/components/BackButton";
 import { StaleBuildBanner } from "@/components/StaleBuildBanner";
+import { DemoTour } from "@/components/DemoTour";
+import { isDemoGuest, demoTourDocs } from "@/lib/demo";
+import { DEMO_INVOICE_COOKIE, visitorTourInvoice } from "@/lib/demo-tour";
+import { Suspense } from "react";
 
 // Fail a stuck request after 60s instead of Vercel's 300s default, so one
 // slow database moment can't pin users on a spinner for five minutes.
@@ -101,6 +105,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     );
   }
 
+  const demoGuest = isDemoGuest(access);
+  const tourDocs = demoTourDocs();
+  // The tour follows this visitor's own invoice (src/lib/demo-tour.ts).
+  const tourInvoice = demoGuest
+    ? await visitorTourInvoice(cookieStore.get(DEMO_INVOICE_COOKIE)?.value).catch(() => null)
+    : null;
   const planBadgeText = ents.status === "trial" ? `Trial · ${ents.trialDaysLeft}d left` : "Active";
   const [announcement, brief, pinnedTeamAnnouncements] = await Promise.all([
     db.select().from(announcements).where(eq(announcements.active, true)).orderBy(desc(announcements.createdAt)).limit(1).then((r) => r[0]),
@@ -124,6 +134,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         )}
         <TeamAnnouncementBanner announcements={pinnedTeamAnnouncements} />
         {isImpersonating && <ImpersonationBanner orgName={access.orgRow.name} />}
+        {demoGuest && (
+          <Suspense fallback={null}>
+            <DemoTour quoteId={tourDocs.quoteId} invoiceId={tourInvoice?.id ?? tourDocs.invoiceId} invoiceNumber={tourInvoice?.number ?? null} />
+          </Suspense>
+        )}
       </BannerStack>
       <PersistentSidebarProvider storageKey="zeno-sidebar-app" className="min-h-screen" style={access.orgRow.brandColor ? { "--color-brand": access.orgRow.brandColor } as React.CSSProperties : undefined}>
         <InstallPrompt />
@@ -149,7 +164,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="sticky top-[calc(var(--mobile-banner-offset,0px)+76px)] md:top-0 z-30 bg-white/80 backdrop-blur-md border-b border-[var(--color-ink-100)] px-4 py-3 md:py-0 md:px-8 md:h-14 flex items-center justify-between no-print gap-4">
             <div className="flex-1 hidden md:flex items-center gap-2 max-w-[190px]">
               <BackButton />
-              <Link
+              {!demoGuest && <Link
                 href="/settings/billing"
                 className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full transition-colors ${
                   ents.status === "trial"
@@ -159,7 +174,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               >
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={ents.status === "trial" ? "M12 8v4m0 4h.01M10.29 3.86l-7.12 12.3A2 2 0 004.88 19h14.24a2 2 0 001.71-2.84l-7.12-12.3a2 2 0 00-3.42 0z" : "M5 13l4 4L19 7"} /></svg>
                 {planBadgeText}
-              </Link>
+              </Link>}
             </div>
             <div className="flex-1 flex items-center gap-2 max-w-md mx-auto md:hidden">
               <BackButton />
@@ -184,7 +199,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </BlurProvider>
       </PersistentSidebarProvider>
       <StaleBuildBanner />
-      <AiAssistantPill initialBriefCount={brief?.count ?? 0} brandColor={access.orgRow.brandColor} />
+      {!demoGuest && <AiAssistantPill initialBriefCount={brief?.count ?? 0} brandColor={access.orgRow.brandColor} />}
     </>
   );
 }

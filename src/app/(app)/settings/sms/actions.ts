@@ -1,5 +1,6 @@
 "use server";
 
+import { assertNotDemoGuest } from "@/lib/demo";
 import { db, smsSettings } from "@/db";
 import { eq } from "drizzle-orm";
 import { requirePerm } from "@/lib/guard";
@@ -9,6 +10,7 @@ import { getOrgSmsConfig, sendSms } from "@/lib/sms";
 import { revalidatePath } from "next/cache";
 
 export async function saveSmsSettingsAction(formData: FormData) {
+  await assertNotDemoGuest("changing SMS settings");
   return withOrg(async () => {
     await requirePerm("settings");
     const o = await getOrg();
@@ -58,6 +60,7 @@ export async function saveSmsSettingsAction(formData: FormData) {
 }
 
 export async function sendTestSmsAction(phone: string) {
+  await assertNotDemoGuest("sending SMS");
   return withOrg(async () => {
     await requirePerm("settings");
     const o = await getOrg();
