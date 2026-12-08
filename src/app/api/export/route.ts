@@ -18,6 +18,12 @@ const money = (cents: number) => (cents / 100).toFixed(2);
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  // Exports need Reports access (previously unchecked), and are off in the demo.
+  const { getAccess } = await import("@/lib/access");
+  const access = await getAccess();
+  if (!access || !access.perms.has("reports")) return new Response("Not allowed", { status: 403 });
+  const { isDemoGuest } = await import("@/lib/demo");
+  if (isDemoGuest(access)) return new Response("Exports are switched off in the demo company.", { status: 403 });
   const sp = req.nextUrl.searchParams;
   const report = sp.get("report") ?? "trial-balance";
   const from = sp.get("from") ?? "2000-01-01";

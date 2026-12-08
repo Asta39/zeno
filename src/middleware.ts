@@ -33,6 +33,12 @@ export async function middleware(request: NextRequest) {
     }
     return;
   }
+  // Demo entry signs in a shared guest: cap how fast one address can do it.
+  if (path === "/demo") {
+    if (!rateLimit(`demo:${clientIp(request)}`, 20, 60_000)) {
+      return new NextResponse("Too many requests", { status: 429 });
+    }
+  }
   return await updateSession(request);
 }
 

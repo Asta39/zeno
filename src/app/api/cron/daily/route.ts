@@ -1,3 +1,4 @@
+import { isDemoOrg } from "@/lib/demo";
 import { NextResponse } from "next/server";
 import { db, org, documents, contacts, portalOtps, portalSessions, reminderLog, subscriptions, adminChurnEvents } from "@/db";
 import { and, eq, lt, inArray, sql } from "drizzle-orm";
@@ -48,6 +49,7 @@ export async function GET(request: Request) {
     let sent = 0;
     for (const inv of overdue) {
       if (!inv.dueDate || !inv.contactId) continue;
+      if (isDemoOrg(inv.orgId)) continue; // the demo company never emails real people
       const daysOverdue = Math.floor(
         (Date.parse(today) - Date.parse(inv.dueDate)) / 86400_000
       );

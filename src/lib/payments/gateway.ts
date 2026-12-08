@@ -2,6 +2,7 @@ export type GatewayId = "mpesa_daraja" | "kopokopo";
 
 import { getMpesaDarajaGateway } from "./mpesaDaraja";
 import { getKopoKopoGateway } from "./kopokopo";
+import { isDemoOrg } from "../demo";
 
 export interface GatewayOrgConfig {
   orgId?: number;
@@ -91,6 +92,8 @@ export function appBaseUrl(): string {
 }
 
 export function getGateway(orgConfig: GatewayOrgConfig): PaymentGateway {
+  // Public demo company: never talk to a real provider (docs/DEMO-SANDBOX.md).
+  if (isDemoOrg(orgConfig.orgId)) return getSimulatedGateway(orgConfig.gatewayId as GatewayId);
   if (orgConfig.gatewayId === "mpesa_daraja") {
     return getMpesaDarajaGateway(orgConfig);
   }
@@ -98,4 +101,24 @@ export function getGateway(orgConfig: GatewayOrgConfig): PaymentGateway {
     return getKopoKopoGateway(orgConfig);
   }
   throw new Error(`Unknown gateway: ${orgConfig.gatewayId}`);
+}
+
+/** Stand-in gateway for the demo org. requestPayment hands back a fake
+ *  reference (the caller then completes it via applySimulatedDemoPayment);
+ *  everything that would move money or touch a provider refuses. */
+export function getSimulatedGateway(id: GatewayId): PaymentGateway {
+  const refuse = async (): Promise<never> => {
+    throw new Error("This is a demo company, so paying out money is switched off. Start your free trial to do this in your own company.");
+  };
+  return {
+    id,
+    async requestPayment() {
+      return { providerRef: `DEMO-${Date.now().toString(36).toUpperCase()}` };
+    },
+    payOut: refuse,
+    async parseInbound() {
+      return null;
+    },
+    registerC2b: refuse,
+  };
 }

@@ -23,6 +23,28 @@ export default function Error({
     console.error("App Error Boundary caught:", error);
   }, [error]);
 
+  // Demo company: actions that are switched off throw, and production hides
+  // the message, so explain it here instead of "Something went wrong".
+  const isDemo = typeof document !== "undefined" && document.cookie.split("; ").some((c) => c === "zeno_demo=1");
+  if (isDemo) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4 py-12">
+        <h2 className="text-lg font-semibold text-[var(--color-ink-800)]">That&rsquo;s switched off in the demo</h2>
+        <p className="mt-2 max-w-md text-[14px] text-[var(--color-ink-500)]">
+          This is a shared demo company, so deleting, settings, payouts and a few other actions are off. Start your free trial to do this in your own company.
+        </p>
+        <div className="flex items-center gap-3 mt-5">
+          <a href="/demo/exit?to=/signup" className="px-4 py-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] text-white text-sm font-medium">
+            Start free trial
+          </a>
+          <button onClick={() => reset()} className="px-4 py-2 rounded-full border border-[var(--color-ink-200)] text-sm font-medium">
+            Back to the demo
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4 py-12">
       <div className="w-12 h-12 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mb-4 border border-amber-200">

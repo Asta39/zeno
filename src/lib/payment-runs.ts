@@ -1,5 +1,6 @@
 "use server";
 
+import { assertNotDemoGuest } from "@/lib/demo";
 import { db, paymentRuns, paymentRunItems, documents, contacts, bankAccounts } from "@/db";
 import { eq, and, inArray, desc } from "drizzle-orm";
 import { withOrg, currentOrgId } from "@/lib/org";
@@ -166,6 +167,7 @@ export async function postPaymentRunAction(runId: number) {
 }
 
 export async function deletePaymentRunAction(runId: number) {
+  await assertNotDemoGuest("deleting");
   return withOrg(async () => {
     await requirePerm("accountant");
     const orgId = currentOrgId();

@@ -8,7 +8,10 @@ export function SignOutButton() {
 
   async function handleSignOut() {
     const supabase = createClient();
-    await supabase.auth.signOut();
+    // In the public demo every visitor shares one guest account, so a global
+    // sign-out would end everyone's session. Sign out only this browser there.
+    const inDemo = document.cookie.split("; ").some((c) => c.startsWith("zeno_demo="));
+    await supabase.auth.signOut(inDemo ? { scope: "local" } : undefined);
     router.push("/login");
     router.refresh();
   }

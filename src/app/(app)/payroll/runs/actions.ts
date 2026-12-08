@@ -1,5 +1,6 @@
 "use server";
 
+import { assertNotDemoGuest } from "@/lib/demo";
 import { requirePerm } from "@/lib/guard";
 import { getOrg, withOrg } from "@/lib/org";
 import { db, employees, payrollRuns, payrollRunLineItems, payrollRunAttendance, leaveRecords, payrollAdjustments, loanLedger, loanInstallments, statutoryRules, accounts, journalEntries, bankAccounts } from "@/db";
@@ -210,6 +211,7 @@ export async function setDaysWorkedAction(runId: number, employeeId: number, day
 }
 
 export async function postPayrollRunAction(runId: number, formData: FormData) {
+  await assertNotDemoGuest("posting payroll");
   return withOrg(async () => {
     await requirePerm("accountant");
     const o = await getOrg();
@@ -342,6 +344,7 @@ export async function postPayrollRunAction(runId: number, formData: FormData) {
  * bank account and mirror the outflow so reconciliation sees it.
  */
 export async function payPayrollRunAction(runId: number, bankAccountId: number) {
+  await assertNotDemoGuest("paying salaries");
   return withOrg(async () => {
     await requirePerm("accountant");
     const o = await getOrg();
@@ -413,6 +416,7 @@ export async function payPayrollRunAction(runId: number, bankAccountId: number) 
  * having no effect on any account.
  */
 export async function payTaxRemittanceAction(runId: number, bankAccountId: number) {
+  await assertNotDemoGuest("paying tax");
   return withOrg(async () => {
     await requirePerm("accountant");
     const o = await getOrg();
@@ -479,6 +483,7 @@ export async function payTaxRemittanceAction(runId: number, bankAccountId: numbe
 }
 
 export async function deletePayrollRunAction(runId: number) {
+  await assertNotDemoGuest("deleting payroll runs");
   await requirePerm("accountant");
   const o = await getOrg();
 
@@ -513,6 +518,7 @@ export async function deletePayrollRunAction(runId: number) {
  * than assumed.
  */
 export async function recoverStuckPayrollRunAction(runId: number) {
+  await assertNotDemoGuest("changing payroll runs");
   return withOrg(async () => {
     await requirePerm("accountant");
     const o = await getOrg();

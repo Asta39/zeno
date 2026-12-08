@@ -1,5 +1,6 @@
 "use server";
 
+import { assertNotDemoGuest } from "@/lib/demo";
 import { db, paymentGateways, org } from "@/db";
 import { eq, and } from "drizzle-orm";
 import { requirePerm } from "@/lib/guard";
@@ -10,6 +11,7 @@ import { randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 
 export async function savePaymentGatewayAction(formData: FormData) {
+  await assertNotDemoGuest("changing payment settings");
   return withOrg(async () => {
     await requirePerm("settings");
     const o = await getOrg();
@@ -100,6 +102,7 @@ export async function savePaymentGatewayAction(formData: FormData) {
  *  integration) — purely a label for account pickers; routing itself
  *  already keys off bankAccounts.kind='mpesa' regardless of gateway. */
 export async function saveMpesaTillGatewayAction(gatewayId: string | null) {
+  await assertNotDemoGuest("changing payment settings");
   return withOrg(async () => {
     await requirePerm("settings");
     const orgId = currentOrgId();
@@ -110,6 +113,7 @@ export async function saveMpesaTillGatewayAction(gatewayId: string | null) {
 }
 
 export async function registerC2bAction() {
+  await assertNotDemoGuest("changing payment settings");
   return withOrg(async () => {
     await requirePerm("settings");
     const o = await getOrg();

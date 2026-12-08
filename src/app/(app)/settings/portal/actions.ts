@@ -1,5 +1,6 @@
 "use server";
 
+import { assertNotDemoGuest } from "@/lib/demo";
 import { db, org } from "@/db";
 import { eq } from "drizzle-orm";
 import { requirePerm } from "@/lib/guard";
@@ -11,6 +12,7 @@ function slugify(name: string): string {
 }
 
 export async function ensurePortalSlugAction() {
+  await assertNotDemoGuest("changing portal settings");
   return withOrg(async () => {
     await requirePerm("settings");
     const o = await getOrg();

@@ -1,5 +1,6 @@
 "use server";
 
+import { assertNotDemoGuest } from "@/lib/demo";
 import { requirePerm } from "@/lib/guard";
 import { getOrg } from "@/lib/org";
 import { db, billingPayments } from "@/db";
@@ -22,6 +23,7 @@ async function currentMonthlyFeeCents(orgId: number): Promise<number> {
 
 /** Kick off a real IntaSend M-Pesa STK push for this org's monthly maintenance fee. */
 export async function initiateMaintenancePaymentAction(mpesaPhone: string) {
+  await assertNotDemoGuest("billing");
   try {
     await requirePerm("settings");
     const o = await getOrg();
@@ -55,6 +57,7 @@ export async function initiateMaintenancePaymentAction(mpesaPhone: string) {
 
 /** Kick off a card payment via IntaSend hosted checkout for this org's monthly maintenance fee. */
 export async function initiateMaintenanceCardPaymentAction(email: string) {
+  await assertNotDemoGuest("billing");
   try {
     await requirePerm("settings");
     const o = await getOrg();
@@ -97,6 +100,7 @@ export async function initiateMaintenanceCardPaymentAction(email: string) {
  * reason, or "pending" while the customer is entering their PIN.
  */
 export async function checkMaintenancePaymentAction(paymentId: number) {
+  await assertNotDemoGuest("billing");
   try {
     await requirePerm("settings");
     const o = await getOrg();

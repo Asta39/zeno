@@ -1,5 +1,6 @@
 "use server";
 
+import { assertNotDemoGuest } from "@/lib/demo";
 import { db, members, rolePermissions, todos, events } from "@/db";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -24,6 +25,7 @@ export async function createStaff(data: {
   password: string;
   role: string;
 }) {
+  await assertNotDemoGuest("adding staff");
   const access = await requireAdmin();
   const validRoles = await getAllRoles(access.orgId);
   const role = validRoles.includes(data.role) ? data.role : "staff";
@@ -52,6 +54,7 @@ export async function createStaff(data: {
 }
 
 export async function updateStaff(memberId: number, patch: { role?: string; active?: boolean; name?: string; employeeId?: number | null }) {
+  await assertNotDemoGuest("changing staff");
   const access = await requireAdmin();
   await db
     .update(members)
@@ -76,6 +79,7 @@ export async function updateStaff(memberId: number, patch: { role?: string; acti
 
 /** Toggle a module on/off for a role. */
 export async function setRolePermission(role: string, permKey: string, allowed: boolean) {
+  await assertNotDemoGuest("changing roles");
   const access = await requireAdmin();
   if (role === "admin") throw new Error("Admin role always has full access");
   const existing = await db
@@ -123,6 +127,7 @@ export async function toggleTodo(id: number, done: boolean) {
 /* ---------------- Custom Roles ---------------- */
 
 export async function createCustomRole(name: string) {
+  await assertNotDemoGuest("changing roles");
   const access = await requireAdmin();
   const cleanName = name.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_");
   if (!cleanName) throw new Error("Invalid role name");
@@ -138,6 +143,7 @@ export async function createCustomRole(name: string) {
 }
 
 export async function deleteTodo(id: number) {
+  await assertNotDemoGuest("deleting");
   const access = await getAccess();
   if (!access) throw new Error("Not signed in");
   await db.delete(todos).where(and(eq(todos.orgId, access.orgId), eq(todos.id, id)));
@@ -160,6 +166,7 @@ export async function addEvent(title: string, date: string, color?: string) {
 }
 
 export async function deleteEvent(id: number) {
+  await assertNotDemoGuest("deleting");
   const access = await getAccess();
   if (!access) throw new Error("Not signed in");
   await db.delete(events).where(and(eq(events.orgId, access.orgId), eq(events.id, id)));

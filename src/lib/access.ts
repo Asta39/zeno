@@ -161,6 +161,21 @@ async function getAccessUncached(): Promise<Access | null> {
   if (!o) return null;
 
   const role = m.role;
+  // Public demo guest: a fixed permission set from code, never widened by
+  // role_permissions rows (src/lib/demo.ts).
+  const { DEMO_GUEST_ROLE, DEMO_GUEST_PERMS, isDemoOrg } = await import("./demo");
+  if (role === DEMO_GUEST_ROLE) {
+    return {
+      orgId: m.orgId,
+      orgRow: o,
+      userId: user.id,
+      isOwner: false,
+      role,
+      memberName: m.name || m.email,
+      memberId: m.id,
+      perms: new Set<string>(isDemoOrg(m.orgId) ? DEMO_GUEST_PERMS : ["dashboard"]),
+    };
+  }
   const defaultPerms = DEFAULT_ROLE_PERMS[role as Role] || [];
   const perms = new Set(defaultPerms);
   if (role !== "admin") {

@@ -1,5 +1,6 @@
 "use server";
 
+import { assertNotDemoGuest } from "@/lib/demo";
 import { db, itemGroups, items, itemTypes } from "@/db";
 import { eq, and, ne, sql, inArray } from "drizzle-orm";
 import { withOrg, currentOrgId } from "@/lib/org";
@@ -132,6 +133,7 @@ export async function renameItemGroupAction(id: number, name: string, parentGrou
 }
 
 export async function deleteItemGroupAction(id: number) {
+  await assertNotDemoGuest("deleting");
   return withOrg(async () => {
     await requirePerm("items");
     await requireAdmin();

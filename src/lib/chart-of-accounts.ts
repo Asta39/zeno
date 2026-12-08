@@ -1,5 +1,6 @@
 "use server";
 
+import { assertNotDemoGuest } from "@/lib/demo";
 import { db, accounts, bankAccounts, items } from "@/db";
 import { eq, and, ne } from "drizzle-orm";
 import { withOrg, currentOrgId } from "@/lib/org";
@@ -165,6 +166,7 @@ export async function createMoneyAccountAction(data: { name: string; kind: Money
 }
 
 export async function archiveAccountAction(id: number, archived: boolean) {
+  await assertNotDemoGuest("archiving accounts");
   return withOrg(async () => {
     await requirePerm("accountant");
     const orgId = currentOrgId();
