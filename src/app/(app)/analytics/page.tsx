@@ -28,12 +28,22 @@ function Section({ title }: { title: string }) {
 
 function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "good" | "bad" | "warn" }) {
   return (
-    <div className="card px-5 py-4">
-      <div className="text-[12px] text-[var(--color-ink-600)]">{label}</div>
-      <div className={`text-[22px] font-semibold tnum mt-1 ${tone === "good" ? "text-[var(--color-good)]" : tone === "bad" ? "text-[var(--color-bad)]" : tone === "warn" ? "text-[var(--color-warn)]" : ""}`}>
+    <div className="card px-5 pt-4 pb-3.5 flex flex-col">
+      <div className="flex items-center gap-2 text-[12.5px] text-[var(--color-ink-600)]">
+        {tone && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: `var(--color-${tone})` }} />}
+        <span className="truncate">{label}</span>
+      </div>
+      <div
+        className={`stat-figure tnum leading-none mt-3 ${tone === "bad" ? "text-[var(--color-bad)]" : tone === "warn" ? "text-[var(--color-warn)]" : "text-[var(--color-ink-900)]"}`}
+        style={{ fontSize: value.length > 12 ? 24 : 30, fontWeight: 250, letterSpacing: "-0.035em" }}
+      >
         {value}
       </div>
-      {sub && <div className="text-[11.5px] text-[var(--color-ink-400)] mt-1">{sub}</div>}
+      {sub && (
+        <div className="mt-auto pt-3">
+          <div className="border-t pt-2 text-[11.5px] text-[var(--color-ink-400)]" style={{ borderColor: "rgba(20,20,24,.07)" }}>{sub}</div>
+        </div>
+      )}
     </div>
   );
 }
@@ -126,13 +136,13 @@ export default async function AnalyticsPage() {
               <Card title="Quote conversion rate" subtitle="Accepted ÷ total quotes, monthly">
                 {quoteConv ? (
                   <>
-                    <div className="text-[28px] font-semibold tnum">{quoteConv.overallRate}%</div>
+                    <div className="text-[34px] stat-figure tnum">{quoteConv.overallRate}%</div>
                     <div className="text-[11.5px] text-[var(--color-ink-400)] mb-2">{quoteConv.acceptedAll} of {quoteConv.totalAll} quotes accepted (6mo)</div>
-                    <CategoryBarChart data={quoteConv.series.map((s) => ({ label: s.label, value: s.rate }))} money={false} height={120} color={brand} />
+                    <CategoryBarChart data={quoteConv.series.map((s) => ({ label: s.label, value: s.rate }))} money={false} height={120} color={brand} unit="%" />
                   </>
                 ) : (
                   <>
-                    <div className="text-[28px] font-semibold tnum">62%</div>
+                    <div className="text-[34px] stat-figure tnum">62%</div>
                     <CategoryBarChart data={fakeTrend(6).map((d) => ({ label: d.label, value: 50 + (d.a % 30) }))} money={false} height={120} color={brand} />
                   </>
                 )}
@@ -170,7 +180,7 @@ export default async function AnalyticsPage() {
             </LockedCard>
             <LockedCard locked={!has("standard")} planLabel={TIER_LABEL.standard}>
               <Card title="Days Sales Outstanding" subtitle="Lower is better — how fast you collect">
-                <div className="text-[32px] font-semibold tnum">{dsoData ? dsoData.days : 34}<span className="text-[15px] text-[var(--color-ink-400)] font-normal"> days</span></div>
+                <div className="text-[38px] stat-figure tnum">{dsoData ? dsoData.days : 34}<span className="text-[15px] text-[var(--color-ink-400)] font-normal"> days</span></div>
                 <div className="text-[11.5px] text-[var(--color-ink-400)] mt-1">Based on trailing 90-day revenue vs current AR</div>
               </Card>
             </LockedCard>

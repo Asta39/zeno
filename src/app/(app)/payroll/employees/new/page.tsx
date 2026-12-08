@@ -25,7 +25,7 @@ export default async function NewEmployeePage() {
         </Link>
       </div>
 
-      <div className="bg-white rounded-2xl border border-[var(--color-ink-200)] p-6 sm:p-8 shadow-xs">
+      <div className="card p-6 sm:p-8 shadow-xs">
         <EmployeeForm />
       </div>
     </div>

@@ -30,7 +30,7 @@ export default async function RuleDetailPage(props: { params: Promise<{ id: stri
         subtitle="Update statutory parameters for payroll calculations."
       />
 
-      <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm overflow-hidden">
+      <div className="card overflow-hidden">
         <RuleForm initialData={rule} />
       </div>
     </div>

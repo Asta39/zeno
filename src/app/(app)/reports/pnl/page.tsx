@@ -7,7 +7,10 @@ import { PageHeader, TableCard, Th, Td } from "@/components/ui";
 import { PeriodPicker, periodFromSearch, CsvLink, PdfLinks, LocationGate } from "@/components/reportShared";
 import { ReportChart } from "@/components/ReportCharts";
 
+import { GlassRow, GlassStat } from "@/components/GlassWidgets";
 export const dynamic = "force-dynamic";
+
+const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
 
 export default async function PnlPage({
   searchParams,
@@ -62,10 +65,29 @@ export default async function PnlPage({
         </div>
       } />
 
+      {(() => {
+        const costs = pl.totalCogs + pl.totalExpenses + pl.totalInventoryAdjustments;
+        const margin = pl.totalIncome > 0 ? Math.round((pl.netProfit / pl.totalIncome) * 100) : null;
+        const gross = pl.totalIncome > 0 ? Math.round((pl.grossProfit / pl.totalIncome) * 100) : null;
+        return (
+          <GlassRow>
+            <GlassStat i={0} icon="trending-up" label="Income" cents={pl.totalIncome} caption="sales and other income" />
+            <GlassStat i={1} icon="bag" label="Costs" cents={costs} caption="cost of sales + expenses"
+              share={{ pct: pct(costs, pl.totalIncome), color: "#F5A623", label: pl.totalIncome > 0 ? `${pct(costs, pl.totalIncome)}% of income` : "no income this period" }} />
+            <GlassStat i={2} icon="dollar" label="Net profit" cents={pl.netProfit} caption={`${from} → ${to}`}
+              insight={margin === null ? "No income this period" : pl.netProfit >= 0 ? `You kept KSh ${margin} of every KSh 100 earned` : "Spending more than you earn"}
+              tone={pl.netProfit >= 0 ? "good" : "bad"} />
+            <GlassStat i={3} icon="sliders" label="Gross margin" value={gross === null ? "—" : `${gross}%`} caption="income left after cost of sales"
+              share={gross !== null ? { pct: Math.max(0, gross), color: "#34C759" } : undefined} />
+          </GlassRow>
+        );
+      })()}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         <ReportChart
-          title="Income vs cost vs expenses"
+          title="Where the income went"
           kind="bar"
+          compare
           data={[
             { name: "Income", value: pl.totalIncome / 100 },
             { name: "COGS", value: pl.totalCogs / 100 },

@@ -5,7 +5,10 @@ import { fmtKES, todayISO } from "@/lib/money";
 import { PageHeader, TableCard, Th, Td } from "@/components/ui";
 import { PdfLinks } from "@/components/reportShared";
 
+import { GlassRow, GlassStat } from "@/components/GlassWidgets";
 export const dynamic = "force-dynamic";
+
+const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
 
 export default async function BalanceSheetPage({
   searchParams,
@@ -37,6 +40,25 @@ export default async function BalanceSheetPage({
         <button className="rounded-md bg-[var(--color-accent-500)] text-white font-medium px-3 py-1.5">Run</button>
         <PdfLinks report="balance-sheet" asOf={asOf} />
       </form>
+      {(() => {
+        const diff = bs.totalAssets - (bs.totalLiabilities + bs.totalEquity);
+        const cover = bs.totalLiabilities > 0 ? bs.totalAssets / bs.totalLiabilities : null;
+        return (
+          <GlassRow>
+            <GlassStat i={0} icon="wallet" label="What you own" cents={bs.totalAssets} caption="total assets" />
+            <GlassStat i={1} icon="bag" label="What you owe" cents={bs.totalLiabilities} caption="total liabilities"
+              insight={cover === null ? "Nothing owed" : cover >= 1 ? `Assets cover debts ${cover.toFixed(1)}×` : "You owe more than you own"}
+              tone={cover === null || cover >= 1.5 ? "good" : cover >= 1 ? "warn" : "bad"}
+              share={{ pct: pct(bs.totalLiabilities, bs.totalAssets), color: "#F5A623", label: `${pct(bs.totalLiabilities, bs.totalAssets)}% of assets` }} />
+            <GlassStat i={2} icon="chart-bar" label="Owner's stake" cents={bs.totalEquity} caption="total equity"
+              insight={bs.totalEquity >= 0 ? "Positive: the business is worth more than its debts" : "Negative: debts exceed what the business owns"}
+              tone={bs.totalEquity >= 0 ? "good" : "bad"} />
+            <GlassStat i={3} icon="shield" label="Books check" value={diff === 0 ? "Balanced" : "Off"} caption={`as of ${asOf}`}
+              insight={diff === 0 ? "Assets = Liabilities + Equity" : `Out by ${fmtKES(Math.abs(diff))}: check opening balances`}
+              tone={diff === 0 ? "good" : "bad"} />
+          </GlassRow>
+        );
+      })()}
       <TableCard>
         <thead className="hairline-b"><tr><Th>Account</Th><Th right>Amount</Th></tr></thead>
         <tbody>

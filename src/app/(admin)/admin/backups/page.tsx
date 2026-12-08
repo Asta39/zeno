@@ -41,7 +41,7 @@ export default async function BackupsPage() {
         <BackupAllButton />
       </div>
 
-      <div className="bg-white p-4 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
+      <div className="card p-4">
         <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--color-ink-400)]">Last scheduled run</div>
         <div className="mt-1 text-[13px] font-medium">
           {lastRun ? (

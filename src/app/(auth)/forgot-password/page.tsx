@@ -1,5 +1,6 @@
 "use client";
 
+import { AppIcon } from "@/components/AppIcon";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -47,9 +48,7 @@ export default function ForgotPasswordPage() {
       <div className="card p-7">
         {sent ? (
           <div className="text-center py-4 space-y-3">
-            <div className="w-12 h-12 rounded-full bg-[var(--color-accent-50)] flex items-center justify-center text-[24px] mx-auto">
-              ✉️
-            </div>
+            <div className="flex justify-center"><AppIcon name="mail" size={52} /></div>
             <h2 className="text-[16px] font-semibold text-[var(--color-ink-900)]">
               Check your email
             </h2>

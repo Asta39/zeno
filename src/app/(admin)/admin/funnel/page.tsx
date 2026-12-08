@@ -59,7 +59,7 @@ export default async function AdminFunnelPage() {
       </div>
 
       {/* Funnel */}
-      <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm p-5">
+      <div className="card p-5">
         <div className="space-y-4">
           {stages.map((st, i) => {
             const prev = i === 0 ? st.value : stages[i - 1].value;
@@ -99,7 +99,7 @@ export default async function AdminFunnelPage() {
       </div>
 
       {/* Stalled orgs */}
-      <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm overflow-hidden">
+      <div className="card overflow-hidden">
         <div className="px-5 pt-4 pb-3">
           <h2 className="text-[13.5px] font-semibold">Not Paying Yet — Newest First</h2>
           <p className="text-[11.5px] text-[var(--color-ink-400)] mt-0.5">Each org&apos;s current stall point. Reach out to the red and amber ones.</p>

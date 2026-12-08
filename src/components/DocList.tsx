@@ -17,7 +17,14 @@ export async function DocList({
   emptyBody,
   isTemplate = false,
   searchParams,
+  summary,
+  hideStatusTiles = false,
 }: {
+  /** Glass summary row shown above the list (expenses, bills). */
+  summary?: React.ReactNode;
+  /** Skip the Draft/Pending/Partial/Overdue tiles where they don't apply
+   *  (expenses are paid on the spot). */
+  hideStatusTiles?: boolean;
   type: string;
   title: string;
   subtitle?: string;
@@ -152,6 +159,7 @@ export async function DocList({
         subtitle={subtitle ?? (outstandingTotal > 0 ? `${fmtKES(outstandingTotal)} outstanding` : undefined)}
         action={<PrimaryLink href={newHref || `${basePath}/new`}>{newLabel}</PrimaryLink>}
       />
+      {totalDbCount > 0 && summary}
       {totalDbCount === 0 ? (
         <EmptyState
           title={emptyTitle}
@@ -169,6 +177,7 @@ export async function DocList({
           isTemplate={isTemplate}
           currentPage={page}
           showPaidCard={showPaidCard}
+          hideStatusTiles={hideStatusTiles}
         />
       )}
     </>

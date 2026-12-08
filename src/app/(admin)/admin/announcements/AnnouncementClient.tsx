@@ -25,7 +25,7 @@ export function AnnouncementForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm p-4 space-y-3">
+    <form onSubmit={handleSubmit} className="card p-4 space-y-3">
       <label className="block">
         <span className="text-[12px] font-medium text-[var(--color-ink-600)]">Message (max 200 chars)</span>
         <textarea

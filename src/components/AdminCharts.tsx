@@ -97,7 +97,7 @@ export function PlanDonut({ data }: { data: { plan: string; label: string; count
           <div className="h-44 w-44 rounded-full bg-[var(--color-ink-50)]/40 animate-pulse" />
         )}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <div className="text-[22px] font-semibold tnum leading-none">{total}</div>
+          <div className="text-[28px] stat-figure tnum leading-none">{total}</div>
           <div className="text-[10.5px] text-[var(--color-ink-400)] mt-1">orgs</div>
         </div>
       </div>

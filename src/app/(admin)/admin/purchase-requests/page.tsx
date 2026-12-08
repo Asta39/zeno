@@ -40,30 +40,30 @@ export default async function AdminPurchaseRequestsPage() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
-          <div className="text-[12.5px] font-medium text-[var(--color-ink-400)]">Open pipeline</div>
-          <div className="text-[22px] font-semibold tnum mt-1">{fmtKES(pipelineValue)}</div>
+        <div className="card p-5">
+          <div className="text-[12.5px] text-[var(--color-ink-600)]">Open pipeline</div>
+          <div className="text-[28px] stat-figure tnum mt-1">{fmtKES(pipelineValue)}</div>
           <div className="text-[11.5px] text-[var(--color-ink-400)] mt-0.5">{pending.length} pending · {contacted.length} contacted</div>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
-          <div className="text-[12.5px] font-medium text-[var(--color-ink-400)]">Won revenue</div>
-          <div className="text-[22px] font-semibold tnum mt-1 text-emerald-700">{fmtKES(wonRevenue)}</div>
+        <div className="card p-5">
+          <div className="text-[12.5px] text-[var(--color-ink-600)]">Won revenue</div>
+          <div className="text-[28px] stat-figure tnum mt-1 text-emerald-700">{fmtKES(wonRevenue)}</div>
           <div className="text-[11.5px] text-[var(--color-ink-400)] mt-0.5">{activated.length} activated</div>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
-          <div className="text-[12.5px] font-medium text-[var(--color-ink-400)]">Conversion rate</div>
-          <div className="text-[22px] font-semibold tnum mt-1">{conversionRate}%</div>
+        <div className="card p-5">
+          <div className="text-[12.5px] text-[var(--color-ink-600)]">Conversion rate</div>
+          <div className="text-[28px] stat-figure tnum mt-1">{conversionRate}%</div>
           <div className="text-[11.5px] text-[var(--color-ink-400)] mt-0.5">{live.length} real leads</div>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
-          <div className="text-[12.5px] font-medium text-[var(--color-ink-400)]">Cancelled</div>
-          <div className="text-[22px] font-semibold tnum mt-1 text-[var(--color-ink-400)]">{cancelledCount}</div>
+        <div className="card p-5">
+          <div className="text-[12.5px] text-[var(--color-ink-600)]">Cancelled</div>
+          <div className="text-[28px] stat-figure tnum mt-1 text-[var(--color-ink-400)]">{cancelledCount}</div>
           <div className="text-[11.5px] text-[var(--color-ink-400)] mt-0.5">excluded from stats above</div>
         </div>
       </div>
 
       {packageBreakdown.length > 0 && (
-        <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm p-5">
+        <div className="card p-5">
           <h2 className="text-[13.5px] font-semibold mb-3">Package popularity</h2>
           <div className="space-y-2">
             {packageBreakdown.map(([label, n]) => (
@@ -79,7 +79,7 @@ export default async function AdminPurchaseRequestsPage() {
         </div>
       )}
 
-      <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm overflow-hidden">
+      <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm whitespace-nowrap">
             <thead className="bg-[var(--color-ink-50)] border-b border-[var(--color-ink-200)] text-[13px] text-[var(--color-ink-600)] uppercase tracking-wider">

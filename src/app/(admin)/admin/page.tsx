@@ -140,9 +140,9 @@ export default async function AdminDashboard() {
   };
 
   const Stat = ({ label, value, sub, subTone }: { label: string; value: string; sub?: string; subTone?: "good" | "bad" | "muted" }) => (
-    <div className="bg-white p-5 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
-      <div className="text-[12.5px] font-medium text-[var(--color-ink-400)]">{label}</div>
-      <div className="text-[26px] font-semibold tracking-tight tnum mt-1.5 leading-none">{value}</div>
+    <div className="card p-5">
+      <div className="text-[12.5px] text-[var(--color-ink-600)]">{label}</div>
+      <div className="text-[32px] stat-figure tnum mt-1.5 leading-none">{value}</div>
       {sub && (
         <div className={`text-[11.5px] mt-2 ${subTone === "good" ? "text-[var(--color-good)]" : subTone === "bad" ? "text-[var(--color-bad)]" : "text-[var(--color-ink-400)]"}`}>
           {sub}
@@ -164,7 +164,7 @@ export default async function AdminDashboard() {
       </div>
 
       {/* Needs attention */}
-      <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm p-5">
+      <div className="card p-5">
         <h2 className="text-[13.5px] font-semibold mb-4">Needs attention</h2>
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
           <div>
@@ -248,14 +248,14 @@ export default async function AdminDashboard() {
 
       {/* Growth + plan mix */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-        <div className="lg:col-span-3 bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm p-5">
+        <div className="lg:col-span-3 card p-5">
           <div className="flex items-baseline justify-between mb-3">
             <h2 className="text-[13.5px] font-semibold">Organization Signups</h2>
             <span className="text-[11.5px] text-[var(--color-ink-400)]">last 6 months</span>
           </div>
           <SignupsChart data={signupSeries} />
         </div>
-        <div className="lg:col-span-2 bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm p-5">
+        <div className="lg:col-span-2 card p-5">
           <h2 className="text-[13.5px] font-semibold mb-4">Plan Mix</h2>
           <PlanDonut data={planData} />
         </div>
@@ -263,7 +263,7 @@ export default async function AdminDashboard() {
 
       {/* M-Pesa */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-        <div className="lg:col-span-3 bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm p-5">
+        <div className="lg:col-span-3 card p-5">
           <div className="flex items-baseline justify-between mb-3">
             <h2 className="text-[13.5px] font-semibold">M-Pesa Volume (Daraja)</h2>
             <span className="text-[11.5px] text-[var(--color-ink-400)]">last 6 months</span>
@@ -279,7 +279,7 @@ export default async function AdminDashboard() {
 
       {/* Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm overflow-hidden">
+        <div className="card overflow-hidden">
           <div className="flex items-center justify-between px-5 pt-4 pb-3">
             <h2 className="text-[13.5px] font-semibold">Recent Signups</h2>
             <Link href="/admin/orgs" className="text-[11.5px] font-medium text-red-700 hover:underline">View all</Link>
@@ -308,7 +308,7 @@ export default async function AdminDashboard() {
           </table>
         </div>
 
-        <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm overflow-hidden">
+        <div className="card overflow-hidden">
           <div className="flex items-center justify-between px-5 pt-4 pb-3">
             <h2 className="text-[13.5px] font-semibold">Recent Payment Events</h2>
             <Link href="/admin/payments" className="text-[11.5px] font-medium text-red-700 hover:underline">View all</Link>

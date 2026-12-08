@@ -1,3 +1,4 @@
+import { AppIcon } from "@/components/AppIcon";
 import { fmtKES } from "@/lib/money";
 import { TableCard, Th, Td, PrimaryLink } from "@/components/ui";
 
@@ -99,7 +100,7 @@ export function StatementTab({
             target="_blank"
             className="flex items-center gap-1 rounded-md border border-[var(--color-ink-200)] bg-white px-3 py-1.5 text-[12px] font-medium hover:bg-[var(--color-ink-50)] transition-colors"
           >
-            <span className="opacity-70">📄</span> View PDF
+            <AppIcon name="file" size={16} /> View PDF
           </a>
           <a
             href={portalSlug ? `/portal/${portalSlug}/api/statement/pdf/${contact.id}?download=1` : `/api/statement/pdf/${contact.id}?download=1`}

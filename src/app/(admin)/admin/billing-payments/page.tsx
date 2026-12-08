@@ -47,21 +47,21 @@ export default async function AdminBillingPaymentsPage() {
       </div>
 
       <div className="grid grid-cols-3 gap-4 max-w-2xl">
-        <div className="bg-white p-5 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
-          <div className="text-[12.5px] font-medium text-[var(--color-ink-400)]">Setup fees received</div>
-          <div className="text-[22px] font-semibold tnum mt-1">{fmtKES(setupTotal)}</div>
+        <div className="card p-5">
+          <div className="text-[12.5px] text-[var(--color-ink-600)]">Setup fees received</div>
+          <div className="text-[28px] stat-figure tnum mt-1">{fmtKES(setupTotal)}</div>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
-          <div className="text-[12.5px] font-medium text-[var(--color-ink-400)]">Maintenance received</div>
-          <div className="text-[22px] font-semibold tnum mt-1">{fmtKES(maintTotal)}</div>
+        <div className="card p-5">
+          <div className="text-[12.5px] text-[var(--color-ink-600)]">Maintenance received</div>
+          <div className="text-[28px] stat-figure tnum mt-1">{fmtKES(maintTotal)}</div>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
-          <div className="text-[12.5px] font-medium text-[var(--color-ink-400)]">Module fees received</div>
-          <div className="text-[22px] font-semibold tnum mt-1">{fmtKES(moduleTotal)}</div>
+        <div className="card p-5">
+          <div className="text-[12.5px] text-[var(--color-ink-600)]">Module fees received</div>
+          <div className="text-[28px] stat-figure tnum mt-1">{fmtKES(moduleTotal)}</div>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm overflow-hidden">
+      <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm whitespace-nowrap">
             <thead className="bg-[var(--color-ink-50)] border-b border-[var(--color-ink-200)] text-[13px] text-[var(--color-ink-600)] uppercase tracking-wider">

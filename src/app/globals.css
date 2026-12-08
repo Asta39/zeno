@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "../styles/frost-glass.css";
 
 /*
   Design language: "Apple calm"
@@ -24,7 +25,7 @@
   --color-warn: #b8860b;
   --color-bad: #c0392b;
 
-  --radius-card: 12px;
+  --radius-card: 22px;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.04);
 
   /* shadcn-style tokens — used only by components ported verbatim from
@@ -68,11 +69,27 @@ html {
 .hairline-b { border-bottom: 0.5px solid var(--color-ink-200); }
 .hairline-t { border-top: 0.5px solid var(--color-ink-200); }
 
+/* Glass card (Frost Glass, bare mode): near-opaque white pane with a bright
+   top-left rim, a hairline outline and a soft lifted shadow. Same material
+   as the Home widgets, used by every screen through this one class. */
 .card {
-  background: #fefefe;
+  position: relative;
+  background: linear-gradient(160deg, rgba(255,255,255,.98), rgba(255,255,255,.86) 60%, rgba(250,248,252,.94));
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-  border: 0.5px solid var(--color-ink-100);
+  border: 0;
+  box-shadow:
+    inset 1px 1px 0 #fff,
+    inset -1px -1px 0 rgba(20,20,24,.035),
+    0 0 0 .5px rgba(20,20,24,.07),
+    0 1px 2px rgba(20,20,24,.04),
+    0 16px 36px -22px rgba(40,30,80,.20);
+}
+
+/* Headline figures on KPI/summary cards: thin, large-feeling numerals like
+   the Home widgets. */
+.stat-figure {
+  font-weight: 300;
+  letter-spacing: -0.03em;
 }
 
 .btn-primary {

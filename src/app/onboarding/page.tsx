@@ -1,4 +1,5 @@
 "use client";
+import { AppIcon } from "@/components/AppIcon";
 import { errMsg } from "@/lib/err-msg";
 
 import { useState, useTransition, useRef } from "react";
@@ -134,7 +135,7 @@ export default function OnboardingPage() {
                   />
                 ) : (
                   <div className="text-center">
-                    <div className="text-[22px] opacity-30 group-hover:opacity-60 transition-opacity">🏢</div>
+                    <div className="flex justify-center opacity-40 group-hover:opacity-70 transition-opacity"><AppIcon name="image" size={24} /></div>
                     <div className="text-[9px] text-[var(--color-ink-400)] mt-0.5 font-medium">Logo</div>
                   </div>
                 )}

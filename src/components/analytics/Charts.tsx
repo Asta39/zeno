@@ -6,6 +6,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 import { fmtKES } from "@/lib/money";
+import { LineView, RankView } from "@/components/ReportCharts";
 
 function useMounted() {
   const [mounted, setMounted] = useState(false);
@@ -113,8 +114,6 @@ export function TrendLineChart({
 /** Horizontal ranking bars (top customers/items/vendors, etc). */
 export function RankBarChart({
   data,
-  color = "var(--color-brand, #0f766e)",
-  height,
   money = true,
 }: {
   data: { name: string; value: number }[];
@@ -122,66 +121,50 @@ export function RankBarChart({
   height?: number;
   money?: boolean;
 }) {
-  const mounted = useMounted();
-  const h = height ?? Math.max(160, data.length * 36);
-  if (!mounted) return <div style={{ height: h }} className="w-full bg-[var(--color-ink-50)]/40 rounded-lg animate-pulse" />;
-
-  const maxChars = Math.max(0, ...data.map((d) => (d.name || "").length));
-  const yAxisWidth = Math.min(180, Math.max(110, maxChars * 7));
-
-  return (
-    <div style={{ height: h }} className="w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} layout="vertical" margin={{ top: 4, right: 28, left: 4, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e8e8ed" />
-          <XAxis type="number" axisLine={false} tickLine={false} tick={axisTick} tickFormatter={money ? kesTick : undefined} />
-          <YAxis
-            type="category"
-            dataKey="name"
-            axisLine={false}
-            tickLine={false}
-            tick={{ fontSize: 11.5, fill: "#515154" }}
-            width={yAxisWidth}
-            tickFormatter={(t) => (t && t.length > 22 ? t.slice(0, 20) + "…" : t)}
-          />
-          <Tooltip
-            contentStyle={tooltipStyle}
-            formatter={(v: any, name: any, item: any) => [
-              money ? fmtKES(Number(v)) : v,
-              item?.payload?.name || "",
-            ]}
-          />
-          <Bar dataKey="value" fill={color} radius={[0, 4, 4, 0]} maxBarSize={18} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-  );
+  if (data.length === 0) return <div className="py-10 text-center text-[12.5px] text-[var(--color-ink-400)]">Nothing to rank yet.</div>;
+  return <RankView data={data.map((d) => ({ name: d.name, value: money ? d.value / 100 : d.value }))} money={money} />;
 }
 
-/** Categorical vertical bars (aging buckets, pipeline stages, hires per month). */
+const MONTHISH = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|w(ee)?k|q[1-4]|\d{4}-\d{2})/i;
+
+/** Categorical values (aging buckets, pipeline stages). Month series draw as
+ *  a line with an average guide instead, so the trend is the message. */
 export function CategoryBarChart({
   data,
   color = "var(--color-brand, #0f766e)",
   height = 200,
   money = true,
+  unit = "",
 }: {
   data: { label: string; value: number }[];
   color?: string;
   height?: number;
   money?: boolean;
+  unit?: string;
 }) {
   const mounted = useMounted();
   if (!mounted) return <div style={{ height }} className="w-full bg-[var(--color-ink-50)]/40 rounded-lg animate-pulse" />;
+  if (data.length >= 3 && data.every((d) => MONTHISH.test(d.label))) {
+    return (
+      <LineView
+        data={data.map((d) => ({ name: d.label, value: money ? d.value / 100 : d.value }))}
+        money={money}
+        height={Math.max(height, 140)}
+        headline={false}
+        unit={unit}
+      />
+    );
+  }
 
   return (
     <div style={{ height }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, left: -6, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e8e8ed" />
+          <CartesianGrid strokeDasharray="1 5" vertical={false} stroke="#d2d2d7" />
           <XAxis dataKey="label" axisLine={false} tickLine={false} tick={axisTick} dy={8} />
           <YAxis axisLine={false} tickLine={false} tick={axisTick} width={44} tickFormatter={money ? kesTick : undefined} />
           <Tooltip contentStyle={tooltipStyle} formatter={(v: any) => [money ? fmtKES(Number(v)) : v, ""]} />
-          <Bar dataKey="value" fill={color} radius={[4, 4, 0, 0]} maxBarSize={40} />
+          <Bar dataKey="value" fill={color} radius={[6, 6, 6, 6]} maxBarSize={22} />
         </BarChart>
       </ResponsiveContainer>
     </div>

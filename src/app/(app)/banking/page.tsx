@@ -1,10 +1,13 @@
+import { AppIcon } from "@/components/AppIcon";
 import { withOrg } from "@/lib/org";
 import { requirePerm } from "@/lib/guard";
 import { eq, and } from "drizzle-orm";
 import { getOrg } from "@/lib/org";
 import { bankAccountLabel } from "@/lib/bank-label";
 import { redirect } from "next/navigation";
-import { db, bankAccounts, bankTransactions, accounts } from "@/db";
+import { db, bankAccounts, bankTransactions, accounts, journalLines, journalEntries } from "@/db";
+import { sql, gte, count } from "drizzle-orm";
+import { GlassRow, GlassStat, type Trend } from "@/components/GlassWidgets";
 import { desc, inArray } from "drizzle-orm";
 import { parseKES, todayISO } from "@/lib/money";
 import { addBankTransaction, categorizeTransaction, bulkCategorizeTransactions, applyCategorizationRules, listCategorizationRules, deleteCategorizationRule } from "@/lib/actions";
@@ -54,6 +57,50 @@ export default async function BankingPage() {
     return suggestCategories(uncategorized);
   });
   const rules = await withOrg(() => listCategorizationRules());
+  // Six-month money story for the summary row, from the ledger (every
+  // payment, bill and transfer that touched a money account, not only the
+  // imported statement lines).
+  const moneyAcctIds = banks.map((b) => b.accountId);
+  const months: { key: string; label: string }[] = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, label: d.toLocaleDateString("en-KE", { month: "short" }) });
+  }
+  const flowRows = moneyAcctIds.length
+    ? await db
+        .select({
+          m: sql<string>`substr(${journalEntries.date}, 1, 7)`,
+          inC: sql<number>`coalesce(sum(${journalLines.debitCents}), 0)`,
+          outC: sql<number>`coalesce(sum(${journalLines.creditCents}), 0)`,
+        })
+        .from(journalLines)
+        .innerJoin(journalEntries, eq(journalLines.entryId, journalEntries.id))
+        .where(and(eq(journalLines.orgId, o.id), inArray(journalLines.accountId, moneyAcctIds), gte(journalEntries.date, `${months[0].key}-01`)))
+        .groupBy(sql`substr(${journalEntries.date}, 1, 7)`)
+    : [];
+  const flow = months.map((m) => {
+    const r = flowRows.find((x) => x.m === m.key);
+    return { in: Number(r?.inC ?? 0), out: Number(r?.outC ?? 0) };
+  });
+  const balanceOf = (b: (typeof banks)[number]) => balances.find((x) => x.accountId === b.accountId)?.balanceCents ?? 0;
+  const totalCash = banks.reduce((s, b) => s + balanceOf(b), 0);
+  // Walk back from today's balance to each month-end.
+  const ends: number[] = new Array(months.length);
+  ends[months.length - 1] = totalCash;
+  for (let i = months.length - 1; i > 0; i--) ends[i - 1] = ends[i] - (flow[i].in - flow[i].out);
+  const labels = months.map((m) => m.label);
+  const tr = (values: number[], label: string, kind: Trend["kind"], upIsGood: boolean): Trend => ({ values, months: labels, label, kind, upIsGood });
+  const [{ n: toReview }] = await db
+    .select({ n: count() })
+    .from(bankTransactions)
+    .where(and(eq(bankTransactions.orgId, o.id), eq(bankTransactions.status, "uncategorized")));
+  const toReviewN = Number(toReview);
+  const thisIn = flow[flow.length - 1].in, thisOut = flow[flow.length - 1].out;
+  const net = thisIn - thisOut;
+  const mpesaCash = banks.filter((b) => b.kind === "mpesa").reduce((s, b) => s + balanceOf(b), 0);
+  const mpesaPct = totalCash > 0 ? Math.round((mpesaCash / totalCash) * 100) : 0;
+
   const acctName = (id: number) => categories.find((c) => c.id === id)?.name ?? `#${id}`;
 
   async function addTxn(formData: FormData) {
@@ -83,6 +130,22 @@ export default async function BankingPage() {
     <>
       <PageHeader title="Bank & M-Pesa" subtitle="Your money accounts, per the ledger" />
 
+      <GlassRow cols={4}>
+        <GlassStat i={0} icon="wallet" label="Cash on hand" chip={`${banks.length} accounts`} cents={totalCash}
+          caption="across all money accounts" trailing={mpesaPct > 0 ? `${mpesaPct}% on M-Pesa` : undefined}
+          trend={tr(ends, "Balance at month end", "cumulative", true)} color="#1E8E4E" />
+        <GlassStat i={1} icon="trending-up" label="Money in" chip={labels[labels.length - 1]} cents={thisIn}
+          caption="received this month" trend={tr(flow.map((f) => f.in), "Money in per month", "monthly", true)} color="#2F6BFF" />
+        <GlassStat i={2} icon="send" label="Money out" chip={labels[labels.length - 1]} cents={thisOut}
+          caption="paid out this month" trend={tr(flow.map((f) => f.out), "Money out per month", "monthly", false)} color="#F5A623" />
+        <GlassStat i={3} icon="clipboard" label="To review" value={toReviewN.toLocaleString("en-KE")}
+          caption={toReviewN === 1 ? "transaction not categorized" : "transactions not categorized"}
+          insight={toReviewN === 0
+            ? `All caught up. Net ${net >= 0 ? "+" : "-"}KSh ${Math.abs(Math.round(net / 100)).toLocaleString("en-KE")} this month.`
+            : `Uncategorized lines aren't in your reports yet. Sort them below.`}
+          tone={toReviewN === 0 ? "good" : "warn"} />
+      </GlassRow>
+
       <MoneyAccountsClient
         banks={banks.map((b) => ({
           id: b.id,
@@ -94,22 +157,22 @@ export default async function BankingPage() {
         }))}
       />
 
-      <h2 className="text-[15px] font-semibold mt-8 mb-3">Reconcile</h2>
+      <h2 className="text-[13px] font-medium text-[var(--color-ink-500)] mt-8 mb-3">Reconcile</h2>
       <Reconciliation
         banks={banks.map((b) => ({ id: b.id, label: bankAccountLabel(b, o.mpesaTillGatewayId) }))}
         openRecByBank={openRecByBank}
       />
 
-      <h3 className="text-[13.5px] font-semibold mt-6 mb-3 text-[var(--color-ink-600)]">Transfer between accounts</h3>
+      <h3 className="text-[13px] font-medium text-[var(--color-ink-500)] mt-6 mb-3">Transfer between accounts</h3>
       <AccountTransfer banks={banks.map((b) => ({ id: b.id, label: bankAccountLabel(b, o.mpesaTillGatewayId) }))} />
 
-      <h2 className="text-[15px] font-semibold mt-8 mb-3">Import M-Pesa statement</h2>
+      <h2 className="text-[13px] font-medium text-[var(--color-ink-500)] mt-8 mb-3">Import M-Pesa statement</h2>
       <MpesaImport banks={banks.map((b) => ({ id: b.id, label: bankAccountLabel(b, o.mpesaTillGatewayId) }))} />
 
-      <h2 className="text-[15px] font-semibold mt-6 mb-3">Import CSV statement</h2>
+      <h2 className="text-[13px] font-medium text-[var(--color-ink-500)] mt-6 mb-3">Import CSV statement</h2>
       <BankImport banks={banks.map((b) => ({ id: b.id, label: bankAccountLabel(b, o.mpesaTillGatewayId) }))} />
 
-      <h2 className="text-[15px] font-semibold mt-8 mb-3">Add a transaction</h2>
+      <h2 className="text-[13px] font-medium text-[var(--color-ink-500)] mt-8 mb-3">Add a transaction</h2>
       <form action={addTxn} className="card p-3 flex gap-2 items-center flex-wrap">
         <select name="bankAccountId" className="rounded-md border border-[var(--color-ink-200)] px-2 py-2 text-[13px] bg-white">
           {banks.map((b) => (
@@ -129,7 +192,7 @@ export default async function BankingPage() {
       </form>
 
       <div className="flex items-center justify-between mt-8 mb-3 gap-3 flex-wrap">
-        <h2 className="text-[15px] font-semibold">Transactions</h2>
+        <h2 className="text-[13px] font-medium text-[var(--color-ink-500)]">Transactions</h2>
         {uncategorized.length > 0 && rules.length > 0 && (
           <form
             action={async () => {
@@ -139,7 +202,7 @@ export default async function BankingPage() {
             }}
           >
             <button className="rounded-lg border border-[var(--color-ink-200)] bg-white hover:bg-[var(--color-ink-50)] text-[13px] font-medium px-4 py-2">
-              ⚡ Auto-categorize with saved rules ({rules.length})
+              <span className="inline-flex items-center gap-1.5"><AppIcon name="zap" size={16} />Auto-categorize with saved rules ({rules.length})</span>
             </button>
           </form>
         )}

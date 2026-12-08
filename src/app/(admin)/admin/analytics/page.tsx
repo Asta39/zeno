@@ -121,7 +121,7 @@ export default async function AdminAnalyticsPage() {
     .map((s) => ({ orgId: s.orgId, name: orgById.get(s.orgId)?.name || `Org #${s.orgId}`, feeCents: s.monthlyFeeCents }));
 
   const Card = ({ title, children, subtitle }: { title: string; children: React.ReactNode; subtitle?: string }) => (
-    <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm p-5">
+    <div className="card p-5">
       <div className="mb-4">
         <h2 className="text-[13.5px] font-semibold">{title}</h2>
         {subtitle && <p className="text-[11.5px] text-[var(--color-ink-400)] mt-0.5">{subtitle}</p>}
@@ -131,9 +131,9 @@ export default async function AdminAnalyticsPage() {
   );
 
   const Stat = ({ label, value, sub }: { label: string; value: string; sub?: string }) => (
-    <div className="bg-white p-5 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
-      <div className="text-[12.5px] font-medium text-[var(--color-ink-400)]">{label}</div>
-      <div className="text-[22px] font-semibold tnum mt-1">{value}</div>
+    <div className="card p-5">
+      <div className="text-[12.5px] text-[var(--color-ink-600)]">{label}</div>
+      <div className="text-[28px] stat-figure tnum mt-1">{value}</div>
       {sub && <div className="text-[11.5px] text-[var(--color-ink-400)] mt-1">{sub}</div>}
     </div>
   );

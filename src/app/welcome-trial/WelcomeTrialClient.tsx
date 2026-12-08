@@ -1,4 +1,5 @@
 "use client";
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { errMsg } from "@/lib/err-msg";
 
 import { useState, useTransition } from "react";
@@ -6,14 +7,14 @@ import { useRouter } from "next/navigation";
 import { completeWelcomeTrialAction, type ModulePreference } from "./actions";
 
 const TRIAL_FEATURES = [
-  { icon: "🧾", label: "Invoicing, quotes & credit notes", desc: "KRA-compliant VAT on every line" },
-  { icon: "👥", label: "Customers, vendors & deals", desc: "Full contact history, pipeline, and account statements" },
-  { icon: "📦", label: "Bills, purchase orders & inventory", desc: "FIFO costing, warehouses, stock transfers" },
-  { icon: "🏦", label: "Bank & M-Pesa reconciliation", desc: "Match statements, categorize, mirror the real books" },
-  { icon: "🧑‍💼", label: "Payroll, loans & salary advances", desc: "PAYE, NSSF, SHIF, AHL — statutory-compliant" },
-  { icon: "🖥️", label: "Fixed assets & depreciation", desc: "Full asset register, straight-line depreciation" },
-  { icon: "🏢", label: "Multi-location reporting", desc: "P&L and cost centers broken down by branch" },
-  { icon: "👤", label: "Unlimited staff & role permissions", desc: "Fine-grained access per team member" },
+  { icon: "receipt", label: "Invoicing, quotes & credit notes", desc: "KRA-compliant VAT on every line" },
+  { icon: "users", label: "Customers, vendors & deals", desc: "Full contact history, pipeline, and account statements" },
+  { icon: "package", label: "Bills, purchase orders & inventory", desc: "FIFO costing, warehouses, stock transfers" },
+  { icon: "wallet", label: "Bank & M-Pesa reconciliation", desc: "Match statements, categorize, mirror the real books" },
+  { icon: "user-cog", label: "Payroll, loans & salary advances", desc: "PAYE, NSSF, SHIF, AHL — statutory-compliant" },
+  { icon: "laptop", label: "Fixed assets & depreciation", desc: "Full asset register, straight-line depreciation" },
+  { icon: "map-pin", label: "Multi-location reporting", desc: "P&L and cost centers broken down by branch" },
+  { icon: "user-plus", label: "Unlimited staff & role permissions", desc: "Fine-grained access per team member" },
 ];
 
 const MODULE_OPTIONS: { value: ModulePreference; label: string; desc: string; recommended?: boolean }[] = [
@@ -73,7 +74,7 @@ export function WelcomeTrialClient({ orgName, trialDays, perStaffFeeKes }: { org
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-8">
             {TRIAL_FEATURES.map((f) => (
               <div key={f.label} className="card p-4 flex items-start gap-3">
-                <span className="text-[20px] shrink-0">{f.icon}</span>
+                <AppIcon name={f.icon as AppIconName} size={30} />
                 <div>
                   <div className="text-[13.5px] font-semibold text-[var(--color-ink-900)]">{f.label}</div>
                   <div className="text-[12px] text-[var(--color-ink-500)] mt-0.5">{f.desc}</div>

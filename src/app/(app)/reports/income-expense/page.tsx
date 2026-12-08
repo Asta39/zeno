@@ -6,6 +6,7 @@ import { fmtKES } from "@/lib/money";
 import { PageHeader, TableCard, Th, Td } from "@/components/ui";
 import { PdfLinks, LocationGate } from "@/components/reportShared";
 
+import { GlassRow, GlassStat } from "@/components/GlassWidgets";
 export const dynamic = "force-dynamic";
 
 export default async function IncomeExpensePage({
@@ -40,6 +41,25 @@ export default async function IncomeExpensePage({
           <PdfLinks report="income-expense" />
         </div>
       </div>
+      {(() => {
+        const months = rows.map((r) => r.label);
+        const inc = rows.reduce((s, r) => s + r.incomeCents, 0);
+        const exp = rows.reduce((s, r) => s + r.expenseCents, 0);
+        let run = 0;
+        const profitable = rows.filter((r) => r.incomeCents > r.expenseCents).length;
+        const best = [...rows].sort((a, b) => (b.incomeCents - b.expenseCents) - (a.incomeCents - a.expenseCents))[0];
+        return (
+          <GlassRow cols={3}>
+            <GlassStat i={0} icon="trending-up" label="Income, 12 months" cents={inc} caption={locationName} color="#22A45D"
+              trend={{ values: rows.map((r) => r.incomeCents), months, label: "Income per month", kind: "monthly", upIsGood: true }} />
+            <GlassStat i={1} icon="bag" label="Expenses, 12 months" cents={exp} caption="operating costs" color="#F5A623"
+              trend={{ values: rows.map((r) => r.expenseCents), months, label: "Spending per month", kind: "monthly", upIsGood: false }} />
+            <GlassStat i={2} icon="dollar" label="Net, 12 months" cents={inc - exp} caption={best ? `best month: ${best.label}` : ""} color="#6E5BFF"
+              trailing={`${profitable}/${rows.length} months profitable`}
+              trend={{ values: rows.map((r) => (run += r.incomeCents - r.expenseCents)), months, label: "Net, running total", kind: "cumulative", upIsGood: true }} />
+          </GlassRow>
+        );
+      })()}
       <TableCard>
         <thead className="hairline-b">
           <tr><Th>Month</Th><Th right>Income</Th><Th right>Expense</Th><Th right>Net</Th></tr>

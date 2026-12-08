@@ -61,7 +61,7 @@ export function OrgBackupRow({
   }
 
   return (
-    <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm overflow-hidden">
+    <div className="card overflow-hidden">
       <div className="flex items-center justify-between gap-3 px-5 py-3">
         <button onClick={() => setOpen((v) => !v)} className="flex items-center gap-3 text-left min-w-0 flex-1">
           <span className="text-[var(--color-ink-400)] text-[12px] w-4">{open ? "▾" : "▸"}</span>

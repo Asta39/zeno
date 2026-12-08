@@ -5,6 +5,7 @@ import { debtorsReport, reportStaffNames } from "@/lib/reports";
 import { fmtKES } from "@/lib/money";
 import { PageHeader, TableCard, Th, Td } from "@/components/ui";
 
+import { GlassRow, GlassStat } from "@/components/GlassWidgets";
 export const dynamic = "force-dynamic";
 
 export default async function DebtorsPage({
@@ -44,12 +45,23 @@ export default async function DebtorsPage({
         <button className="btn-primary px-5 py-2 text-sm whitespace-nowrap">Filter</button>
       </form>
 
-      <div className="card px-5 py-4 mb-6 inline-block">
-        <div className="text-[12.5px] text-[var(--color-ink-600)]">
-          {staffName ? `Owed on ${staffName}'s invoices` : "Total owed by all debtors"}
-        </div>
-        <div className="stat-figure money-lg mt-1">{fmtKES(totalOwedCents)}</div>
-      </div>
+      {(() => {
+        const top = [...debtors].sort((a, b) => b.totalOwedCents - a.totalOwedCents)[0];
+        const oldest = Math.max(0, ...debtors.map((d) => d.oldestDaysOverdue));
+        const late = debtors.filter((d) => d.oldestDaysOverdue > 0).length;
+        return (
+          <GlassRow>
+            <GlassStat i={0} icon="receipt" label={staffName ? `Owed on ${staffName}'s invoices` : "Total owed"} cents={totalOwedCents} caption="all outstanding customer balances" />
+            <GlassStat i={1} icon="users" label="Customers owing" value={String(debtors.length)} caption="with a balance"
+              insight={late > 0 ? `${late} of them are overdue` : "None overdue"} tone={late > 0 ? "warn" : "good"} />
+            <GlassStat i={2} icon="clock" label="Oldest overdue" value={oldest > 0 ? `${oldest} days` : "—"} caption="longest-waiting invoice"
+              insight={oldest > 90 ? "Over 90 days: consider a write-off or collections" : oldest > 30 ? "Chase this one first" : undefined}
+              tone={oldest > 90 ? "bad" : oldest > 30 ? "warn" : undefined} />
+            <GlassStat i={3} icon="user-cog" label="Biggest debtor" value={top ? top.customerName : "—"} caption={top ? fmtKES(top.totalOwedCents) : "nobody owes you"}
+              share={top && totalOwedCents > 0 ? { pct: Math.round((top.totalOwedCents / totalOwedCents) * 100), color: "#FF5A5A", label: `${Math.round((top.totalOwedCents / totalOwedCents) * 100)}% of all money owed` } : undefined} />
+          </GlassRow>
+        );
+      })()}
 
       {debtors.length === 0 ? (
         <div className="card px-6 py-10 text-center text-[13px] text-[var(--color-ink-400)]">

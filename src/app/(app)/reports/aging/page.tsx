@@ -10,7 +10,10 @@ import { PageHeader, TableCard, Th, Td } from "@/components/ui";
 import { PdfLinks } from "@/components/reportShared";
 import { WriteOffButton } from "./WriteOffButton";
 
+import { GlassRow, GlassStat } from "@/components/GlassWidgets";
 export const dynamic = "force-dynamic";
+
+const BUCKET_COLORS: Record<string, string> = { current: "#34C759", d1_30: "#F5A623", d31_60: "#FF8A3D", d61_90: "#FF5A5A", d90plus: "#C81E3A" };
 
 const bucketLabels = [
   ["current", "Not yet due"],
@@ -32,16 +35,26 @@ export default async function AgingPage() {
   const Section = ({ title, data, href, showWriteOff }: { title: string; data: typeof ar; href: (id: number) => string; showWriteOff?: boolean }) => (
     <div className="mb-8">
       <h2 className="text-[15px] font-semibold mb-3">{title}</h2>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-4">
-        {bucketLabels.map(([k, label]) => (
-          <div key={k} className="card px-4 py-3">
-            <div className="text-[11.5px] text-[var(--color-ink-400)]">{label}</div>
-            <div className={`text-[15px] font-semibold tnum mt-0.5 ${k !== "current" && data.buckets[k] > 0 ? "text-[var(--color-bad)]" : ""}`}>
-              {fmtKES(data.buckets[k])}
-            </div>
-          </div>
-        ))}
-      </div>
+      <GlassRow cols={5} className="!mb-4">
+        {bucketLabels.map(([k, label], idx) => {
+          const share = data.total > 0 ? Math.round((data.buckets[k] / data.total) * 100) : 0;
+          return (
+            <GlassStat key={k} i={idx} icon={k === "current" ? "clock" : "alert"} label={label} cents={data.buckets[k]}
+              caption={k === "current" ? "on time" : "overdue"}
+              share={{ pct: share, color: BUCKET_COLORS[k], label: `${share}% of total` }} />
+          );
+        })}
+      </GlassRow>
+      {(() => {
+        const late = data.total - data.buckets.current;
+        const old = data.buckets.d61_90 + data.buckets.d90plus;
+        if (data.total === 0) return null;
+        return (
+          <p className="mb-4 text-[12.5px] font-medium" style={{ color: old > 0 ? "#D23A3A" : late > 0 ? "#B86E00" : "#1E8E4E" }}>
+            {late === 0 ? "Everything is within terms." : `${Math.round((late / data.total) * 100)}% is overdue${old > 0 ? `, and ${fmtKES(old)} is over 60 days late. Chase the oldest first.` : "."}`}
+          </p>
+        );
+      })()}
       {data.openingBalancesCents > 0 && (
         <div className="mb-4 rounded-lg border border-[var(--color-ink-200)] bg-[var(--color-ink-50)] px-4 py-3">
           <div className="text-[12.5px] font-medium text-[var(--color-ink-700)]">

@@ -21,31 +21,74 @@ export function IncomeExpenseChart({
         <div className="text-[13.5px] font-semibold">Income vs spending</div>
         <div className="flex items-center gap-4 text-[11px] text-[var(--color-ink-400)]">
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[var(--color-accent-500)]" /> Income
+            <span className="w-3 h-0.5 rounded bg-[var(--color-accent-500)]" /> Income
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[var(--color-ink-200)]" /> Spending
+            <span className="w-3 border-t-2 border-dashed border-[#F5A623]" /> Spending
           </span>
         </div>
       </div>
-      <div className="flex items-end gap-2 sm:gap-4 flex-1 min-h-[10rem]">
-        {data.map((d) => (
-          <div key={d.label} className="flex-1 flex flex-col items-center min-w-0 h-full">
-            <div className="w-full flex items-end justify-center gap-1 flex-1">
-              <div
-                className="w-3 sm:w-5 rounded-t bg-[var(--color-accent-500)] transition-all"
-                style={{ height: `${Math.max(2, (d.incomeCents / max) * 100)}%` }}
-                title={`Income ${fmtKESCompact(d.incomeCents)}`}
-              />
-              <div
-                className="w-3 sm:w-5 rounded-t bg-[var(--color-ink-200)] transition-all"
-                style={{ height: `${Math.max(2, (d.expenseCents / max) * 100)}%` }}
-                title={`Spending ${fmtKESCompact(d.expenseCents)}`}
-              />
-            </div>
-            <div className="text-[10.5px] text-[var(--color-ink-400)] mt-1">{d.label}</div>
+      <LineDuo data={data} max={max} />
+    </div>
+  );
+}
+
+/** Two smooth lines (income solid, spending soft) over a dotted grid, with
+ *  a marker on every month and a hover readout. */
+function LineDuo({ data, max }: { data: { label: string; incomeCents: number; expenseCents: number }[]; max: number }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const W = 600, H = 180, PX = 14, PT = 12, PB = 8;
+  const x = (i: number) => PX + (data.length > 1 ? (i / (data.length - 1)) * (W - PX * 2) : (W - PX * 2) / 2);
+  const y = (v: number) => PT + (1 - v / max) * (H - PT - PB);
+  const path = (key: "incomeCents" | "expenseCents") => {
+    const p = data.map((d, i) => [x(i), y(d[key])]);
+    let s = `M${p[0]?.[0] ?? 0},${p[0]?.[1] ?? H}`;
+    for (let i = 0; i < p.length - 1; i++) {
+      const p0 = p[i - 1] ?? p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] ?? p2;
+      s += ` C${p1[0] + (p2[0] - p0[0]) / 6},${p1[1] + (p2[1] - p0[1]) / 6} ${p2[0] - (p3[0] - p1[0]) / 6},${p2[1] - (p3[1] - p1[1]) / 6} ${p2[0]},${p2[1]}`;
+    }
+    return s;
+  };
+  const income = "var(--color-accent-500)";
+  const spend = "#F5A623";
+  return (
+    <div className="flex-1 min-h-[10rem] flex flex-col">
+      <div className="relative flex-1">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full overflow-visible" onMouseLeave={() => setHover(null)}>
+          {[0.25, 0.5, 0.75, 1].map((f) => (
+            <line key={f} x1={0} x2={W} y1={y(max * f)} y2={y(max * f)} stroke="currentColor" className="text-[var(--color-ink-300)]" strokeDasharray="1 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          ))}
+          <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="currentColor" className="text-[var(--color-ink-200)]" vectorEffect="non-scaling-stroke" />
+          {data.length > 1 && <>
+            <path d={path("expenseCents")} fill="none" stroke={spend} strokeOpacity=".75" strokeWidth="1.75" strokeDasharray="5 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <path d={path("incomeCents")} fill="none" stroke={income} strokeWidth="2.25" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          </>}
+          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={PT} y2={H - PB} stroke="currentColor" className="text-[var(--color-ink-300)]" vectorEffect="non-scaling-stroke" />}
+          {data.map((d, i) => (
+            <g key={d.label}>
+              <rect x={x(i) - (W / data.length) / 2} y={0} width={W / data.length} height={H} fill="transparent" onMouseEnter={() => setHover(i)}>
+                <title>{`${d.label}: income ${fmtKESCompact(d.incomeCents)}, spending ${fmtKESCompact(d.expenseCents)}`}</title>
+              </rect>
+            </g>
+          ))}
+        </svg>
+        {/* Markers in HTML so they stay round when the SVG stretches. */}
+        {data.map((d, i) => (
+          <div key={d.label} className="pointer-events-none">
+            <span className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] bg-white" style={{ left: `${(x(i) / W) * 100}%`, top: `${(y(d.expenseCents) / H) * 100}%`, borderColor: spend }} />
+            <span className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white transition-all ${hover === i ? "h-3.5 w-3.5" : "h-2.5 w-2.5"}`} style={{ left: `${(x(i) / W) * 100}%`, top: `${(y(d.incomeCents) / H) * 100}%`, background: income }} />
           </div>
         ))}
+        {hover !== null && (
+          <div className="absolute top-0 -translate-x-1/2 rounded-lg bg-white/90 px-2 py-1 text-[11px] shadow-sm whitespace-nowrap" style={{ left: `${Math.min(85, Math.max(15, (x(hover) / W) * 100))}%` }}>
+            <span className="font-medium">{data[hover].label}</span>{" · "}
+            <span className="tnum">{fmtKESCompact(data[hover].incomeCents)}</span>
+            <span className="text-[var(--color-ink-400)]"> / {fmtKESCompact(data[hover].expenseCents)}</span>
+          </div>
+        )}
+      </div>
+      <div className="flex justify-between mt-2 px-1">
+        {data.map((d) => <span key={d.label} className="text-[10.5px] text-[var(--color-ink-400)]">{d.label}</span>)}
       </div>
     </div>
   );

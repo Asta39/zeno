@@ -1,3 +1,4 @@
+import { AppIcon } from "@/components/AppIcon";
 import { eq, and, desc, exists, or } from "drizzle-orm";
 import { requirePerm } from "@/lib/guard";
 import { getOrg } from "@/lib/org";
@@ -27,17 +28,17 @@ export const dynamic = "force-dynamic";
  */
 
 const TABS = [
-  { key: "overview", label: "Overview", icon: "🏠" },
-  { key: "invoices", label: "Invoices", icon: "🧾", docType: "invoice", newHref: "/sales/invoices/new" },
-  { key: "quotes", label: "Quotes", icon: "📝", docType: "quote", newHref: "/sales/quotes/new" },
-  { key: "credit_notes", label: "Credit notes", icon: "↩️", docType: "credit_note", newHref: "/sales/credit-notes/new" },
-  { key: "bills", label: "Bills", icon: "📄", docType: "bill", newHref: "/purchases/bills/new" },
-  { key: "deals", label: "Deals", icon: "🎯" },
-  { key: "profitability", label: "Profitability", icon: "📈" },
-  { key: "spend", label: "Spend", icon: "📉" },
-  { key: "statement", label: "Statement", icon: "📊" },
-  { key: "notes", label: "Notes & activity", icon: "🗒️" },
-  { key: "portal", label: "Client Portal", icon: "🔐" },
+  { key: "overview", label: "Overview", icon: "house" },
+  { key: "invoices", label: "Invoices", icon: "receipt", docType: "invoice", newHref: "/sales/invoices/new" },
+  { key: "quotes", label: "Quotes", icon: "file-pen", docType: "quote", newHref: "/sales/quotes/new" },
+  { key: "credit_notes", label: "Credit notes", icon: "undo", docType: "credit_note", newHref: "/sales/credit-notes/new" },
+  { key: "bills", label: "Bills", icon: "file", docType: "bill", newHref: "/purchases/bills/new" },
+  { key: "deals", label: "Deals", icon: "kanban" },
+  { key: "profitability", label: "Profitability", icon: "trending-up" },
+  { key: "spend", label: "Spend", icon: "activity" },
+  { key: "statement", label: "Statement", icon: "chart-bar" },
+  { key: "notes", label: "Notes & activity", icon: "clipboard" },
+  { key: "portal", label: "Client Portal", icon: "lock" },
 ] as const;
 
 function docHref(type: string, id: number) {
@@ -283,7 +284,7 @@ export default async function ContactDetail({
                       : "text-[var(--color-ink-600)] hover:bg-white/60"
                   }`}
                 >
-                  <span className="opacity-70">{t.icon}</span>
+                  <AppIcon name={t.icon} size={18} />
                   {t.label}
                   {"docType" in t && (
                     <span className="ml-auto text-[11px] text-[var(--color-ink-400)] tnum">

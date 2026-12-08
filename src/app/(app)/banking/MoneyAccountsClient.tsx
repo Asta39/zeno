@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type CSSProperties } from "react";
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/Modal";
 import { fmtKES, todayISO } from "@/lib/money";
@@ -19,8 +20,16 @@ type MoneyAccount = {
   openingBalanceDate: string | null;
 };
 
+const KIND: Record<string, { icon: AppIconName; label: string; color: string }> = {
+  bank: { icon: "library", label: "Bank", color: "#2F6BFF" },
+  mpesa: { icon: "phone", label: "M-Pesa", color: "#1E8E4E" },
+  cash: { icon: "wallet", label: "Cash", color: "#F5A623" },
+  card: { icon: "card", label: "Card", color: "#8B5CF6" },
+};
+
 export function MoneyAccountsClient({ banks }: { banks: MoneyAccount[] }) {
   const router = useRouter();
+  const total = banks.reduce((s, b) => s + Math.max(0, b.balanceCents), 0);
   const [selected, setSelected] = useState<MoneyAccount | null>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -58,47 +67,68 @@ export function MoneyAccountsClient({ banks }: { banks: MoneyAccount[] }) {
 
   return (
     <>
-      <div className="flex justify-end mb-3">
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-[13px] font-medium text-[var(--color-ink-500)]">Accounts</h2>
         <button
           type="button"
           onClick={() => { setAddingAccount(true); setAddError(null); setNewName(""); setNewKind("mpesa"); }}
-          className="rounded-lg border border-[var(--color-ink-200)] bg-white hover:bg-[var(--color-ink-50)] text-[12.5px] font-medium px-3 py-1.5"
+          className="rounded-full border border-[var(--color-ink-200)] bg-white/70 hover:bg-white text-[12.5px] font-medium px-3.5 py-1.5 transition-colors"
         >
           + New account
         </button>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {banks.map((b) => (
-          <div key={b.id} className="card px-5 py-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-[12.5px] text-[var(--color-ink-600)]">{b.name}</div>
-                <div className="stat-figure money-lg mt-1">{fmtKES(b.balanceCents)}</div>
-                <div className="text-[11px] uppercase tracking-wide text-[var(--color-ink-400)] mt-0.5">{b.kind}</div>
+      <div className="fg-light fg-stage fg-bare grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {banks.map((b, i) => {
+          const share = total > 0 ? Math.max(0, Math.round((b.balanceCents / total) * 100)) : 0;
+          const neg = b.balanceCents < 0;
+          const abs = Math.abs(b.balanceCents);
+          const sh = Math.floor(abs / 100).toLocaleString("en-KE");
+          const ct = String(abs % 100).padStart(2, "0");
+          const size = sh.length <= 7 ? 36 : sh.length <= 9 ? 31 : 26;
+          const editable = ["bank", "mpesa"].includes(b.kind);
+          const meta = KIND[b.kind] ?? KIND.bank;
+          return (
+            <div key={b.id} className="fg-glass fg-widget fg-rise" style={{ "--i": i } as CSSProperties}>
+              <div className="flex items-center gap-2">
+                <AppIcon name={meta.icon} size={22} />
+                <span className="text-[13px] truncate text-[var(--color-ink-900)]">{b.name}</span>
+                <span className="ml-auto rounded-full px-2.5 py-1 text-[11px] text-[var(--color-ink-500)]" style={{ background: "rgba(20,20,24,.05)" }}>{meta.label}</span>
               </div>
-              {["bank", "mpesa"].includes(b.kind) && (
-                <button
-                  type="button"
-                  onClick={() => openEditor(b)}
-                  className="rounded-lg border border-[var(--color-ink-200)] bg-white hover:bg-[var(--color-ink-50)] text-[12px] font-medium px-3 py-1.5"
-                >
-                  Opening balance
-                </button>
-              )}
+              <div className="stat-figure mt-4 flex items-baseline gap-1" style={{ color: neg ? "var(--color-bad)" : undefined }}>
+                <span className="text-[12px] font-normal tracking-normal text-[var(--color-ink-400)]">KSh</span>
+                <span className="tnum leading-none" style={{ fontSize: size, fontWeight: 250 }}>{neg ? "-" : ""}{sh}</span>
+                <span className="text-[13px] font-light tracking-normal tnum text-[var(--color-ink-400)]">.{ct}</span>
+              </div>
+              <div className="mt-auto pt-4">
+                <div className="fg-track" style={{ background: "rgba(20,20,24,.07)" }}>
+                  <i style={{ width: `${Math.min(100, Math.max(share, share > 0 ? 2 : 0))}%`, background: meta.color }} />
+                </div>
+                <div className="mt-1 text-[10.5px] tnum text-[var(--color-ink-400)]">
+                  {neg ? "Overdrawn: more went out than the ledger shows coming in" : `${share}% of your cash`}
+                </div>
+              </div>
+              <div className="mt-3 pt-2 border-t flex items-center gap-2 text-[11px] text-[var(--color-ink-500)]" style={{ borderColor: "rgba(20,20,24,.08)" }}>
+                <span className="truncate">
+                  {!editable
+                    ? "Balance per the ledger"
+                    : b.openingBalanceCents !== 0
+                      ? `Opening ${fmtKES(b.openingBalanceCents)}${b.openingBalanceDate ? ` · ${b.openingBalanceDate}` : ""}`
+                      : "No opening balance set"}
+                </span>
+                {editable && (
+                  <button
+                    type="button"
+                    onClick={() => openEditor(b)}
+                    className="ml-auto shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--color-ink-700)] hover:bg-white transition-colors"
+                    style={{ background: "rgba(20,20,24,.05)" }}
+                  >
+                    {b.openingBalanceCents !== 0 ? "Edit opening" : "Set opening"}
+                  </button>
+                )}
+              </div>
             </div>
-            {["bank", "mpesa"].includes(b.kind) && (
-              <div className="mt-4 rounded-lg bg-[var(--color-ink-50)] px-3 py-2">
-                <div className="text-[11px] uppercase tracking-wide text-[var(--color-ink-400)]">Configured opening balance</div>
-                <div className="mt-1 text-[13px] font-medium text-[var(--color-ink-800)]">
-                  {b.openingBalanceCents !== 0 ? fmtKES(b.openingBalanceCents) : "Not set"}
-                </div>
-                <div className="text-[11.5px] text-[var(--color-ink-400)] mt-0.5">
-                  {b.openingBalanceDate ? `Effective ${b.openingBalanceDate}` : "Set this once your historical starting balance is known."}
-                </div>
-              </div>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <Modal

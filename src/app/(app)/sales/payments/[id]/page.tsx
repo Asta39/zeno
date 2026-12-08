@@ -63,7 +63,7 @@ export default async function PaymentDetailPage(props: { params: Promise<{ id: s
 
       <div className="card px-6 py-6">
         <div className="text-center pb-5 hairline-b">
-          <div className="text-3xl font-semibold tnum">{fmtKES(payment.amountCents)}</div>
+          <div className="text-[36px] stat-figure tnum">{fmtKES(payment.amountCents)}</div>
           <div className={`text-[12px] font-medium mt-1 ${isIn ? "text-emerald-600" : "text-[var(--color-ink-500)]"}`}>
             {isIn ? "received" : "paid out"} · {payment.date}
           </div>

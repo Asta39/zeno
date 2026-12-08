@@ -1,17 +1,18 @@
+import type React from "react";
 import { withOrg, getOrg } from "@/lib/org";
 import Link from "next/link";
 import { db, documents, todos, events, documentAssignments, recurringTemplates, contacts, campaigns } from "@/db";
 import { desc, asc, inArray, and, eq, exists, isNotNull } from "drizzle-orm";
 import { getAccessCached, canViewAllData } from "@/lib/access";
-import { dashboardStats, monthlyIncomeExpense, docStatusOverview, memberDashboardStats } from "@/lib/reports";
+import { dashboardStats, monthlyIncomeExpense, docStatusOverview, memberDashboardStats, paymentsReport } from "@/lib/reports";
 import { fmtKES, todayISO } from "@/lib/money";
-import { PageHeader, StatCard, StatusPill, TableCard, Th, Td } from "@/components/ui";
+import { PageHeader, StatusPill, TableCard, Th, Td } from "@/components/ui";
+import { GlassStage, GlassStat, GlassBreakdown, GlassYearTotals, GlassMix, type Trend } from "@/components/GlassWidgets";
 import { IncomeExpenseChart, TodoWidget, CalendarWidget } from "@/components/DashboardWidgets";
-import { DocOverview } from "@/components/DocOverview";
 import { TimeTrackingCard } from "@/components/TimeTrackingCard";
 import { getActiveShift } from "@/lib/time-tracking";
 import { AdminActivityRings, type RingMetric } from "@/components/AdminActivityRings";
-import { InvoiceStatusDonut, CountDonut } from "@/components/HomeDashboardCharts";
+import { CountDonut } from "@/components/HomeDashboardCharts";
 
 export const dynamic = "force-dynamic";
 
@@ -117,6 +118,33 @@ export default async function Dashboard({
     const followUpsDue = myContacts.filter((c) => c.nextFollowUpAt && c.nextFollowUpAt <= today).length;
     const followUpsUpToDate = myContacts.length - followUpsDue;
 
+    // Month-by-month stories behind the widget figures (none in own-metrics view).
+    const months = chartData.map((m) => m.label);
+    const hasTrend = chartData.length >= 2;
+    let run = 0;
+    const trends = hasTrend ? {
+      // Is new billing keeping up? (what feeds "Money you're owed")
+      income: { values: chartData.map((m) => m.incomeCents), months, label: "Income per month", kind: "monthly", upIsGood: true } as Trend,
+      // Is the business building cash or burning it?
+      net: { values: chartData.map((m) => (run += m.incomeCents - m.expenseCents)), months, label: "Net cash built (income − spending)", kind: "cumulative", upIsGood: true } as Trend,
+      // Is spending creeping up?
+      spend: { values: chartData.map((m) => m.expenseCents), months, label: "Spending per month", kind: "monthly", upIsGood: false } as Trend,
+    } : null;
+    // "Collected in <year>": payments received, as a running total by month,
+    // so the line climbs to (roughly) the headline figure and shows *when*
+    // the money came in — flat stretches are months nothing was collected.
+    let incomeToDate: Trend | undefined;
+    if (showFinancials && viewAll) {
+      const pays = await paymentsReport(`${year}-01-01`, `${year}-12-31`);
+      const lastMonth = year === thisYear ? Number(today.slice(5, 7)) : 12;
+      const byMonth = Array.from({ length: lastMonth }, () => 0);
+      for (const p of pays) byMonth[Number(p.date.slice(5, 7)) - 1] += p.amountCents;
+      let acc = 0;
+      const values = byMonth.map((c) => (acc += c));
+      const names = byMonth.map((_, i) => new Date(Number(year), i, 1).toLocaleDateString("en-KE", { month: "short" }));
+      if (values.length >= 2) incomeToDate = { values, months: names, label: "Payments received, running total", kind: "cumulative", upIsGood: true };
+    }
+
     const years = [thisYear, String(Number(thisYear) - 1), String(Number(thisYear) - 2)];
 
     // Three Apple-Activity-style rings, computed entirely from `overview`
@@ -154,85 +182,99 @@ export default async function Dashboard({
           />
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {!showFinancials ? null : ownOnly && memberStats ? (
-            <>
-              <StatCard
-                label="Your outstanding invoices"
-                hint={memberStats.overdueReceivablesCents > 0
-                  ? `${fmtKES(memberStats.overdueReceivablesCents)} overdue`
-                  : "on documents assigned to you"}
-                cents={memberStats.receivablesCents}
-                tone={memberStats.overdueReceivablesCents > 0 ? "warn" : "neutral"}
-              />
-              <StatCard label="Overdue" hint="on your invoices" cents={memberStats.overdueReceivablesCents} tone={memberStats.overdueReceivablesCents > 0 ? "warn" : "good"} />
-              {o.showCollectedThisYearCard && (
-                <StatCard label="Collected this year" hint="payments on your invoices" cents={memberStats.collectedThisYearCents} tone="good" />
-              )}
-              <StatCard label="Your bills to pay" hint="assigned bills & expenses" cents={memberStats.payablesCents} />
-            </>
-          ) : stats ? (
-            <>
-              <StatCard
-                label="Money you're owed"
-                hint={stats.overdueReceivablesCents > 0
-                  ? `${fmtKES(stats.overdueReceivablesCents)} overdue`
-                  : "accounts receivable"}
-                cents={stats.receivablesCents}
-                tone={stats.overdueReceivablesCents > 0 ? "warn" : "neutral"}
-              />
-              {/* Cash/payables/VAT all live behind Banking, Bills and Reports —
-                  Accounting-module screens — so they're hidden along with the
-                  sidebar when an org hasn't paid for Accounting. Receivables
-                  above is invoice data (CRM), shown either way. */}
-              {o.accountingEnabled && (
-                <>
-                  <StatCard label="Cash & M-Pesa" hint="across all money accounts" cents={stats.cashCents} />
-                  <StatCard label="Money you owe" hint="accounts payable" cents={stats.payablesCents} />
-                  <StatCard
-                    label="VAT due to KRA"
-                    hint="this month so far"
-                    cents={stats.netVatDueCents}
-                    tone={stats.netVatDueCents > 0 ? "warn" : "good"}
-                  />
-                </>
-              )}
-            </>
-          ) : null}
-        </div>
-
-        {/* Invoice & quote overview — yearly money breakdown is admin-only */}
         {showFinancials && (
-          <div className="mt-4">
-            <DocOverview data={overview} year={year} years={years} showBreakdown={viewAll && (isOwnerOrAdmin || o.showInvoiceCollectionTotals)} />
-          </div>
+          <GlassStage>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {ownOnly && memberStats ? (
+                <>
+                  <GlassStat i={0} icon="receipt" label="Your outstanding" href="/sales/invoices?status=open"
+                    cents={memberStats.receivablesCents} caption="on documents assigned to you"
+                    chip={memberStats.overdueReceivablesCents > 0 ? "Overdue" : "On track"}
+                    color="#FF5A5A" trailing={`${Math.round(pct(memberStats.overdueReceivablesCents, memberStats.receivablesCents))}% late`} />
+                  <GlassStat i={1} icon="alert" label="Overdue" href="/sales/invoices?status=overdue"
+                    cents={memberStats.overdueReceivablesCents} caption="on your invoices" />
+                  {o.showCollectedThisYearCard && (
+                    <GlassStat i={2} icon="dollar" label="Collected this year" chip={year}
+                      cents={memberStats.collectedThisYearCents} caption="payments on your invoices" />
+                  )}
+                  <GlassStat i={3} icon="file" label="Your bills to pay" cents={memberStats.payablesCents} caption="assigned bills & expenses" />
+                </>
+              ) : stats ? (
+                <>
+                  <GlassStat i={0} icon="receipt" label="Money you're owed" href="/sales/invoices?status=open"
+                    cents={stats.receivablesCents} caption="accounts receivable"
+                    chip={stats.overdueReceivablesCents > 0 ? "Overdue" : "On track"}
+                    trend={trends?.income} color="#6E5BFF" trailing={`${Math.round(pct(stats.overdueReceivablesCents, stats.receivablesCents))}% late`} />
+                  {/* Cash/payables/VAT are Accounting-module figures — hidden
+                      when the org hasn't paid for Accounting. */}
+                  {o.accountingEnabled && (
+                    <>
+                      <GlassStat i={1} icon="wallet" label="Cash & M-Pesa" href="/banking" chip="Live"
+                        trend={trends?.net} color="#22A45D"
+                        cents={stats.cashCents} caption="across all money accounts" />
+                      <GlassStat i={2} icon="bag" label="Money you owe" href="/purchases/bills?status=open"
+                        cents={stats.payablesCents} caption="accounts payable"
+                        trend={trends?.spend} color="#F5A623" trailing={stats.cashCents > 0 ? `${Math.round(pct(stats.payablesCents, stats.cashCents))}% of cash` : undefined} />
+                      <GlassStat i={3} icon="globe" label="VAT due to KRA" chip="This month"
+                        cents={stats.netVatDueCents} caption="file on iTax by the 20th" />
+                    </>
+                  )}
+                </>
+              ) : null}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
+              <GlassBreakdown i={4} icon="receipt" title="Invoices" total={overview.invTotal} rows={[
+                { label: "Draft", count: overview.inv.draft, color: "#A1A8B3", href: "/sales/invoices?status=draft" },
+                { label: "Awaiting payment", count: overview.inv.open, color: "#3B9EFF", href: "/sales/invoices?status=open" },
+                { label: "Partially paid", count: overview.inv.partial, color: "#F5A623", href: "/sales/invoices?status=partial" },
+                { label: "Overdue", count: overview.inv.overdue, color: "#FF5A5A", href: "/sales/invoices?status=overdue" },
+                { label: "Paid", count: overview.inv.paid, color: "#34C759", href: "/sales/invoices?status=paid" },
+              ]} />
+              <GlassBreakdown i={5} icon="file-pen" title="Quotes" total={overview.qtTotal} rows={[
+                { label: "Draft", count: overview.qt.draft, color: "#A1A8B3", href: "/sales/quotes?status=draft" },
+                { label: "Sent", count: overview.qt.open, color: "#3B9EFF", href: "/sales/quotes?status=open" },
+                { label: "Accepted", count: overview.qt.accepted, color: "#34C759", href: "/sales/quotes?status=accepted" },
+                { label: "Declined", count: overview.qt.declined, color: "#FF5A5A", href: "/sales/quotes?status=declined" },
+              ]} />
+              {viewAll && (isOwnerOrAdmin || o.showInvoiceCollectionTotals) && (
+                <GlassYearTotals i={6} year={year} years={years}
+                  trend={incomeToDate} paidCents={overview.paidCents} outstandingCents={overview.outstandingCents} pastDueCents={overview.pastDueCents} />
+              )}
+            </div>
+          </GlassStage>
         )}
 
         {showFinancials && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
-            <div className="card p-5">
-              <AdminActivityRings title={`${year} activity`} rings={rings} />
+          <GlassStage className="mt-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <div className="card fg-rise p-5 flex items-center" style={{ "--i": 7 } as React.CSSProperties}>
+                <AdminActivityRings title={`${year} activity`} rings={rings} />
+              </div>
+              <GlassMix i={8} rows={[
+                { key: "paid", label: "Paid", count: overview.inv.paid, color: "#34C759", href: "/sales/invoices?status=paid" },
+                { key: "open", label: "Awaiting payment", count: overview.inv.open, color: "#3B9EFF", href: "/sales/invoices?status=open" },
+                { key: "partial", label: "Partly paid", count: overview.inv.partial, color: "#F5A623", href: "/sales/invoices?status=partial" },
+                { key: "overdue", label: "Overdue", count: overview.inv.overdue, color: "#FF5A5A", href: "/sales/invoices?status=overdue" },
+                { key: "draft", label: "Draft", count: overview.inv.draft, color: "#A1A8B3", href: "/sales/invoices?status=draft" },
+              ]} />
             </div>
-            <div className="card p-5">
-              <div className="text-[13px] font-semibold text-[var(--color-ink-900)] mb-3">Invoice mix</div>
-              <InvoiceStatusDonut counts={overview.inv} />
-            </div>
-          </div>
+          </GlassStage>
         )}
 
         {!showFinancials && access?.perms.has("contacts") && (
           <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-4 mt-4">
             <div className="card p-4 flex flex-col justify-center">
-              <div className="text-[11px] font-medium text-[var(--color-ink-400)] uppercase tracking-wide">Your contacts</div>
-              <div className="text-[26px] font-semibold tnum mt-1">{myContacts.length}</div>
+              <div className="text-[12.5px] text-[var(--color-ink-600)]">Your contacts</div>
+              <div className="text-[32px] stat-figure tnum mt-1">{myContacts.length}</div>
             </div>
             <div className="card p-4 flex flex-col justify-center">
               <div className="text-[11px] font-medium text-[var(--color-ink-400)] uppercase tracking-wide">Follow-ups due</div>
-              <div className={`text-[26px] font-semibold tnum mt-1 ${followUpsDue > 0 ? "text-[var(--color-bad)]" : ""}`}>{followUpsDue}</div>
+              <div className={`text-[32px] stat-figure tnum mt-1 ${followUpsDue > 0 ? "text-[var(--color-bad)]" : ""}`}>{followUpsDue}</div>
             </div>
             <div className="card p-4 flex flex-col justify-center">
-              <div className="text-[11px] font-medium text-[var(--color-ink-400)] uppercase tracking-wide">Campaigns sent</div>
-              <div className="text-[26px] font-semibold tnum mt-1">{myCampaignsSent}</div>
+              <div className="text-[12.5px] text-[var(--color-ink-600)]">Campaigns sent</div>
+              <div className="text-[32px] stat-figure tnum mt-1">{myCampaignsSent}</div>
             </div>
             <div className="card p-5 sm:col-span-3 lg:col-span-2">
               <div className="text-[13px] font-semibold text-[var(--color-ink-900)] mb-3">Follow-up health</div>
@@ -249,8 +291,9 @@ export default async function Dashboard({
           </div>
         )}
 
+        <GlassStage className="mt-4">
         {/* Chart (company-wide, hidden in own-metrics view) + calendar */}
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 mt-4 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-stretch">
           {showFinancials && !ownOnly && o.accountingEnabled && (
             <div className="lg:col-span-3">
               <IncomeExpenseChart data={chartData} />
@@ -338,9 +381,14 @@ export default async function Dashboard({
           </div>
           )}
         </div>
+        </GlassStage>
       </>
     );
   });
+}
+
+function pct(part: number, whole: number) {
+  return whole > 0 ? Math.min(100, (part / whole) * 100) : 0;
 }
 
 function greeting() {

@@ -192,31 +192,28 @@ export function Reconciliation({
           </div>
 
           <div className="mt-3 grid grid-cols-2 sm:grid-cols-5 gap-3">
-            <div className="rounded-lg border border-[var(--color-ink-100)] px-3 py-2">
-              <div className="text-[11px] text-[var(--color-ink-400)]">Books balance (ledger)</div>
-              <div className="text-[13.5px] font-semibold tnum">{fmtKES(state.ledgerBalanceCents)}</div>
+            <div className="rounded-2xl px-3.5 py-3" style={{ background: "rgba(20,20,24,.035)" }}>
+              <div className="text-[11.5px] text-[var(--color-ink-500)]">Books balance (ledger)</div>
+              <div className="stat-figure mt-1 text-[18px] tnum">{fmtKES(state.ledgerBalanceCents)}</div>
             </div>
-            <div className="rounded-lg border border-[var(--color-ink-100)] px-3 py-2">
-              <div className="text-[11px] text-[var(--color-ink-400)]">Previously reconciled</div>
-              <div className="text-[13.5px] font-semibold tnum">{fmtKES(state.alreadyReconciledCents)}</div>
+            <div className="rounded-2xl px-3.5 py-3" style={{ background: "rgba(20,20,24,.035)" }}>
+              <div className="text-[11.5px] text-[var(--color-ink-500)]">Previously reconciled</div>
+              <div className="stat-figure mt-1 text-[18px] tnum">{fmtKES(state.alreadyReconciledCents)}</div>
             </div>
-            <div className="rounded-lg border border-[var(--color-ink-100)] px-3 py-2">
-              <div className="text-[11px] text-[var(--color-ink-400)]">Ticked this session</div>
-              <div className="text-[13.5px] font-semibold tnum">{fmtKES(state.tickedCents)}</div>
+            <div className="rounded-2xl px-3.5 py-3" style={{ background: "rgba(20,20,24,.035)" }}>
+              <div className="text-[11.5px] text-[var(--color-ink-500)]">Ticked this session</div>
+              <div className="stat-figure mt-1 text-[18px] tnum">{fmtKES(state.tickedCents)}</div>
             </div>
-            <div className="rounded-lg border border-[var(--color-ink-100)] px-3 py-2">
-              <div className="text-[11px] text-[var(--color-ink-400)]">Statement balance</div>
-              <div className="text-[13.5px] font-semibold tnum">{fmtKES(state.rec.statementBalanceCents)}</div>
+            <div className="rounded-2xl px-3.5 py-3" style={{ background: "rgba(20,20,24,.035)" }}>
+              <div className="text-[11.5px] text-[var(--color-ink-500)]">Statement balance</div>
+              <div className="stat-figure mt-1 text-[18px] tnum">{fmtKES(state.rec.statementBalanceCents)}</div>
             </div>
             <div
-              className="rounded-lg px-3 py-2 border"
-              style={{
-                borderColor: state.differenceCents === 0 ? "#1f8a4c" : "#c0392b",
-                background: state.differenceCents === 0 ? "#f0faf4" : "#fdf2f1",
-              }}
+              className="rounded-2xl px-3.5 py-3"
+              style={{ background: state.differenceCents === 0 ? "rgba(30,142,78,.08)" : "rgba(210,58,58,.07)" }}
             >
-              <div className="text-[11px] text-[var(--color-ink-400)]">Difference</div>
-              <div className={`text-[13.5px] font-bold tnum ${state.differenceCents === 0 ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}`}>
+              <div className="text-[11.5px] text-[var(--color-ink-500)]">{state.differenceCents === 0 ? "Difference · balanced" : "Difference · keep ticking"}</div>
+              <div className={`stat-figure mt-1 text-[18px] tnum ${state.differenceCents === 0 ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}`}>
                 {fmtKES(state.differenceCents)}
               </div>
             </div>

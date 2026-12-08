@@ -1,5 +1,6 @@
 "use client";
 
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { PanelLeft } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { SignOutButton } from "./SignOutButton";
@@ -24,75 +25,75 @@ type ModuleKey = "crm" | "accounting" | "payroll";
 
 const groups: {
   label: string | null;
-  items: { href: string; label: string; icon: string; perm: string; module?: ModuleKey }[];
+  items: { href: string; label: string; icon: AppIconName; perm: string; module?: ModuleKey }[];
 }[] = [
   {
     label: null,
     items: [
-      { href: "/home", label: "Home", icon: "🏠", perm: "dashboard" },
-      { href: "/announcements", label: "Announcements", icon: "📣", perm: "announcements" },
-      { href: "/time-tracking", label: "Time Tracking", icon: "⏱️", perm: "dashboard" },
-      { href: "/leave-requests", label: "Leave Requests", icon: "🌴", perm: "leave_requests" },
+      { href: "/home", label: "Home", icon: "house", perm: "dashboard" },
+      { href: "/announcements", label: "Announcements", icon: "megaphone", perm: "announcements" },
+      { href: "/time-tracking", label: "Time Tracking", icon: "clock", perm: "dashboard" },
+      { href: "/leave-requests", label: "Leave Requests", icon: "sun", perm: "leave_requests" },
     ],
   },
   {
     label: "Selling",
     items: [
-      { href: "/contacts", label: "Customers & Vendors", icon: "👥", perm: "contacts", module: "crm" },
-      { href: "/campaigns", label: "Campaigns", icon: "📣", perm: "campaigns", module: "crm" },
-      { href: "/pipeline", label: "Deals", icon: "🎯", perm: "pipeline", module: "crm" },
-      { href: "/sales/quotes", label: "Quotes", icon: "📝", perm: "quotes", module: "crm" },
-      { href: "/sales/quote-templates", label: "Quote Templates", icon: "🗒️", perm: "quote_templates", module: "crm" },
-      { href: "/sales/invoices", label: "Invoices", icon: "🧾", perm: "invoices", module: "crm" },
-      { href: "/sales/invoice-templates", label: "Invoice Templates", icon: "🗂️", perm: "invoice_templates", module: "crm" },
-      { href: "/sales/payments", label: "Payments Received", icon: "💰", perm: "invoices", module: "crm" },
-      { href: "/sales/credit-notes", label: "Credit Notes", icon: "↩️", perm: "credit_notes", module: "crm" },
+      { href: "/contacts", label: "Customers & Vendors", icon: "users", perm: "contacts", module: "crm" },
+      { href: "/campaigns", label: "Campaigns", icon: "megaphone", perm: "campaigns", module: "crm" },
+      { href: "/pipeline", label: "Deals", icon: "kanban", perm: "pipeline", module: "crm" },
+      { href: "/sales/quotes", label: "Quotes", icon: "file-pen", perm: "quotes", module: "crm" },
+      { href: "/sales/quote-templates", label: "Quote Templates", icon: "clipboard", perm: "quote_templates", module: "crm" },
+      { href: "/sales/invoices", label: "Invoices", icon: "receipt", perm: "invoices", module: "crm" },
+      { href: "/sales/invoice-templates", label: "Invoice Templates", icon: "folders", perm: "invoice_templates", module: "crm" },
+      { href: "/sales/payments", label: "Payments Received", icon: "dollar", perm: "invoices", module: "crm" },
+      { href: "/sales/credit-notes", label: "Credit Notes", icon: "undo", perm: "credit_notes", module: "crm" },
     ],
   },
   {
     label: "Spending",
     items: [
-      { href: "/purchases/expenses", label: "Expenses", icon: "💸", perm: "expenses", module: "accounting" },
-      { href: "/expense-claims", label: "Expense Claims", icon: "🧾", perm: "expense_claims" },
-      { href: "/purchases/bills", label: "Bills", icon: "📄", perm: "bills", module: "accounting" },
-      { href: "/purchases/orders", label: "Purchase Orders", icon: "📦", perm: "purchase_orders", module: "accounting" },
-      { href: "/purchases/payment-runs", label: "Payment Runs", icon: "🏃", perm: "bills", module: "accounting" },
-      { href: "/purchases/payouts", label: "Stuck Payouts", icon: "⚠️", perm: "can_payout", module: "accounting" },
-      { href: "/items", label: "Items & Stock", icon: "📦", perm: "items", module: "crm" },
-      { href: "/items/warehouses", label: "Warehouses", icon: "🏬", perm: "items", module: "crm" },
-      { href: "/items/transfers", label: "Stock Transfers", icon: "🔄", perm: "items", module: "crm" },
+      { href: "/purchases/expenses", label: "Expenses", icon: "bag", perm: "expenses", module: "accounting" },
+      { href: "/expense-claims", label: "Expense Claims", icon: "receipt", perm: "expense_claims" },
+      { href: "/purchases/bills", label: "Bills", icon: "file", perm: "bills", module: "accounting" },
+      { href: "/purchases/orders", label: "Purchase Orders", icon: "package", perm: "purchase_orders", module: "accounting" },
+      { href: "/purchases/payment-runs", label: "Payment Runs", icon: "send", perm: "bills", module: "accounting" },
+      { href: "/purchases/payouts", label: "Stuck Payouts", icon: "alert", perm: "can_payout", module: "accounting" },
+      { href: "/items", label: "Items & Stock", icon: "package", perm: "items", module: "crm" },
+      { href: "/items/warehouses", label: "Warehouses", icon: "truck", perm: "items", module: "crm" },
+      { href: "/items/transfers", label: "Stock Transfers", icon: "transfer", perm: "items", module: "crm" },
     ],
   },
   {
     label: "Money",
     items: [
-      { href: "/banking", label: "Bank & M-Pesa", icon: "🏦", perm: "banking", module: "accounting" },
-      { href: "/accountant", label: "Accountant", icon: "📚", perm: "accountant", module: "accounting" },
-      { href: "/accounting/loans", label: "Business Loans", icon: "🤝", perm: "accountant", module: "accounting" },
-      { href: "/accounting/assets", label: "Fixed Assets", icon: "🏢", perm: "fixed_assets", module: "accounting" },
-      { href: "/analytics", label: "Analytics", icon: "📊", perm: "reports", module: "accounting" },
-      { href: "/reports", label: "Reports", icon: "📈", perm: "reports", module: "accounting" },
+      { href: "/banking", label: "Bank & M-Pesa", icon: "wallet", perm: "banking", module: "accounting" },
+      { href: "/accountant", label: "Accountant", icon: "library", perm: "accountant", module: "accounting" },
+      { href: "/accounting/loans", label: "Business Loans", icon: "hand", perm: "accountant", module: "accounting" },
+      { href: "/accounting/assets", label: "Fixed Assets", icon: "laptop", perm: "fixed_assets", module: "accounting" },
+      { href: "/analytics", label: "Analytics", icon: "chart-bar", perm: "reports", module: "accounting" },
+      { href: "/reports", label: "Reports", icon: "trending-up", perm: "reports", module: "accounting" },
     ],
   },
   {
     label: "Payroll",
     items: [
-      { href: "/payroll/runs", label: "Payroll Runs", icon: "💵", perm: "payroll", module: "payroll" },
-      { href: "/payroll/employees", label: "Employees", icon: "🧑‍💼", perm: "payroll", module: "payroll" },
-      { href: "/payroll/rules", label: "Rules & Tax", icon: "⚖️", perm: "payroll", module: "payroll" },
-      { href: "/payroll/loans", label: "Loans", icon: "🏷️", perm: "payroll", module: "payroll" },
-      { href: "/payroll/advances", label: "Salary Advances", icon: "💳", perm: "salary_advances", module: "payroll" },
+      { href: "/payroll/runs", label: "Payroll Runs", icon: "dollar", perm: "payroll", module: "payroll" },
+      { href: "/payroll/employees", label: "Employees", icon: "user-cog", perm: "payroll", module: "payroll" },
+      { href: "/payroll/rules", label: "Rules & Tax", icon: "sliders", perm: "payroll", module: "payroll" },
+      { href: "/payroll/loans", label: "Loans", icon: "tag", perm: "payroll", module: "payroll" },
+      { href: "/payroll/advances", label: "Salary Advances", icon: "card", perm: "salary_advances", module: "payroll" },
     ],
   },
   {
     label: "Organization",
     items: [
-      { href: "/staff", label: "Staff & Roles", icon: "🛡️", perm: "staff" },
-      { href: "/recurring", label: "Recurring Templates", icon: "🔁", perm: "accountant", module: "accounting" },
-      { href: "/settings/audit-logs", label: "Audit Logs", icon: "🕵️", perm: "__admin_only" },
-      { href: "/settings", label: "Settings", icon: "⚙️", perm: "settings" },
-      { href: "/settings/docs", label: "Documentation", icon: "📖", perm: "dashboard" },
-      { href: "/settings/support", label: "Support", icon: "💬", perm: "dashboard" },
+      { href: "/staff", label: "Staff & Roles", icon: "shield", perm: "staff" },
+      { href: "/recurring", label: "Recurring Templates", icon: "repeat", perm: "accountant", module: "accounting" },
+      { href: "/settings/audit-logs", label: "Audit Logs", icon: "fingerprint", perm: "__admin_only" },
+      { href: "/settings", label: "Settings", icon: "settings", perm: "settings" },
+      { href: "/settings/docs", label: "Documentation", icon: "book", perm: "dashboard" },
+      { href: "/settings/support", label: "Support", icon: "chat", perm: "dashboard" },
     ],
   },
 ];
@@ -238,7 +239,7 @@ export function Sidebar({ orgName, orgEmail, logoUrl, perms, roleLabel, timeTrac
                       <AnimatedSidebarMenuButton
                         href={it.href}
                         isActive={it.href === activeHref}
-                        icon={<span className="text-[14px] leading-none opacity-80">{it.icon}</span>}
+                        icon={<AppIcon name={it.icon} size={20} />}
                         className={`min-h-[34px] rounded-md text-[13px] ${
                           it.href === activeHref ? "text-[var(--color-accent-700)]" : "text-[var(--color-ink-600)]"
                         }`}

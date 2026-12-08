@@ -75,7 +75,7 @@ export default async function AdminOrgDetailPage({ params }: { params: Promise<{
   );
 
   const Card = ({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) => (
-    <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm p-5">
+    <div className="card p-5">
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-[13.5px] font-semibold">{title}</h2>
         {action}
@@ -106,22 +106,22 @@ export default async function AdminOrgDetailPage({ params }: { params: Promise<{
 
       {/* Usage tiles */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
-          <div className="text-[12.5px] font-medium text-[var(--color-ink-400)]">Invoices/quotes this month</div>
-          <div className="text-[24px] font-semibold tnum mt-1.5 leading-none">{invoicesThisMonth.count}</div>
+        <div className="card p-5">
+          <div className="text-[12.5px] text-[var(--color-ink-600)]">Invoices/quotes this month</div>
+          <div className="text-[30px] stat-figure tnum mt-1.5 leading-none">{invoicesThisMonth.count}</div>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
-          <div className="text-[12.5px] font-medium text-[var(--color-ink-400)]">Staff seats</div>
-          <div className="text-[24px] font-semibold tnum mt-1.5 leading-none">{memberList.length}</div>
+        <div className="card p-5">
+          <div className="text-[12.5px] text-[var(--color-ink-600)]">Staff seats</div>
+          <div className="text-[30px] stat-figure tnum mt-1.5 leading-none">{memberList.length}</div>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
-          <div className="text-[12.5px] font-medium text-[var(--color-ink-400)]">Documents (all time)</div>
-          <div className="text-[24px] font-semibold tnum mt-1.5 leading-none">{docStats.count}</div>
+        <div className="card p-5">
+          <div className="text-[12.5px] text-[var(--color-ink-600)]">Documents (all time)</div>
+          <div className="text-[30px] stat-figure tnum mt-1.5 leading-none">{docStats.count}</div>
           <div className="text-[11.5px] text-[var(--color-ink-400)] mt-2">last: {lastDoc?.createdAt?.slice(0, 10) || "never"}</div>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
-          <div className="text-[12.5px] font-medium text-[var(--color-ink-400)]">Payments recorded</div>
-          <div className="text-[24px] font-semibold tnum mt-1.5 leading-none">{paymentStats.count}</div>
+        <div className="card p-5">
+          <div className="text-[12.5px] text-[var(--color-ink-600)]">Payments recorded</div>
+          <div className="text-[30px] stat-figure tnum mt-1.5 leading-none">{paymentStats.count}</div>
           <div className="text-[11.5px] text-[var(--color-ink-400)] mt-2">{fmtKES(Number(paymentStats.total || 0))} total</div>
         </div>
       </div>

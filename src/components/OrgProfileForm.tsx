@@ -1,4 +1,5 @@
 "use client";
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { errMsg } from "@/lib/err-msg";
 
 import { useState, useTransition, useRef } from "react";
@@ -209,12 +210,10 @@ export function OrgProfileForm({ initial, gatewayOptions = [] }: { initial: OrgD
   const labelCls = "text-[12px] font-medium text-[var(--color-ink-600)]";
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5 max-w-2xl">
+    <form onSubmit={handleSubmit} className="space-y-5 min-w-0">
       {/* Business identity */}
-      <div className="card p-6">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-ink-400)] mb-4">
-          Business identity
-        </div>
+      <div id="identity" className="card p-6 scroll-mt-24">
+        <SectionHead icon="house" title="Business identity" desc="Name, logo, KRA PIN and brand colour on everything you send." />
         <div className="flex items-start gap-4 mb-5">
           {/* Logo */}
           <button
@@ -226,7 +225,7 @@ export function OrgProfileForm({ initial, gatewayOptions = [] }: { initial: OrgD
             {logoPreview ? (
               <Image src={logoPreview} alt="Logo" fill className="object-cover" />
             ) : (
-              <span className="text-[20px] opacity-30 group-hover:opacity-60 transition-opacity">🏢</span>
+              <span className="opacity-40 group-hover:opacity-70 transition-opacity"><AppIcon name="image" size={24} /></span>
             )}
           </button>
           <input
@@ -287,10 +286,8 @@ export function OrgProfileForm({ initial, gatewayOptions = [] }: { initial: OrgD
       </div>
 
       {/* Contact details */}
-      <div className="card p-6">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-ink-400)] mb-4">
-          Contact details
-        </div>
+      <div id="contact" className="card p-6 scroll-mt-24">
+        <SectionHead icon="phone" title="Contact details" desc="How customers reach you. Printed on invoices and quotes." />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block">
             <span className={labelCls}>Phone</span>
@@ -339,10 +336,8 @@ export function OrgProfileForm({ initial, gatewayOptions = [] }: { initial: OrgD
       </div>
 
       {/* Security & Access */}
-      <div className="card p-6">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-ink-400)] mb-4">
-          Security & Access
-        </div>
+      <div id="security" className="card p-6 scroll-mt-24">
+        <SectionHead icon="shield" title="Security & Access" desc="Who can see what, and who may edit issued invoices." />
         <label className="flex items-start gap-3 cursor-pointer">
           <input
             type="checkbox"
@@ -361,10 +356,8 @@ export function OrgProfileForm({ initial, gatewayOptions = [] }: { initial: OrgD
       </div>
 
       {/* Approvals & Workflow */}
-      <div className="card p-6">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-ink-400)] mb-4">
-          Approvals & Workflow
-        </div>
+      <div id="approvals" className="card p-6 scroll-mt-24">
+        <SectionHead icon="user-cog" title="Approvals & Workflow" desc="Bill approvals, payout limits and the modules you use." />
         <label className="flex items-start gap-3 cursor-pointer">
           <input
             type="checkbox"
@@ -604,10 +597,8 @@ export function OrgProfileForm({ initial, gatewayOptions = [] }: { initial: OrgD
       </div>
 
       {/* Tax & numbering */}
-      <div className="card p-6">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-ink-400)] mb-4">
-          Tax & invoice numbering
-        </div>
+      <div id="tax" className="card p-6 scroll-mt-24">
+        <SectionHead icon="receipt" title="Tax & invoice numbering" desc="VAT status and the next invoice and quote numbers." />
         <label className="flex items-start gap-3 mb-4 cursor-pointer">
           <input
             type="checkbox"
@@ -663,10 +654,8 @@ export function OrgProfileForm({ initial, gatewayOptions = [] }: { initial: OrgD
       </div>
 
       {/* Document customizations */}
-      <div className="card p-6">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-ink-400)] mb-4">
-          Document Customizations
-        </div>
+      <div id="documents" className="card p-6 scroll-mt-24">
+        <SectionHead icon="file-pen" title="Document Customizations" desc="Templates, footers, payment details and terms." />
         <div className="grid grid-cols-1 gap-4">
           <div>
             <span className={labelCls}>Invoice Template</span>
@@ -740,25 +729,27 @@ export function OrgProfileForm({ initial, gatewayOptions = [] }: { initial: OrgD
         </div>
       </div>
 
-      {error && (
-        <div className="rounded-lg bg-red-50 border border-red-100 px-4 py-3 text-[12.5px] text-[var(--color-bad)]">
-          {error}
+      {/* Floating save bar: always in reach, says what state the form is in. */}
+      <div className="sticky bottom-4 z-20 flex justify-end pointer-events-none">
+        <div className="card pointer-events-auto flex w-full sm:w-auto sm:max-w-md items-center gap-3 pl-4 pr-1.5 py-1.5" style={{ borderRadius: 999 }}>
+          <span className="min-w-0 flex-1 truncate text-[12.5px]">
+            {error ? (
+              <span className="text-[var(--color-bad)]">{error}</span>
+            ) : saved ? (
+              <span className="text-[var(--color-good)]">✓ Settings saved</span>
+            ) : (
+              <span className="text-[var(--color-ink-500)]">Changes apply to new documents once saved.</span>
+            )}
+          </span>
+          <button
+            type="submit"
+            disabled={pending || logoUploading}
+            className="shrink-0 rounded-full bg-[var(--color-accent-500)] hover:bg-[var(--color-accent-600)] disabled:opacity-60 text-white text-[13px] font-medium px-5 py-2 transition-colors"
+          >
+            {logoUploading ? "Uploading logo…" : pending ? "Saving…" : "Save settings"}
+          </button>
         </div>
-      )}
-
-      {saved && (
-        <div className="rounded-lg bg-[var(--color-accent-50)] border border-[var(--color-accent-100)] px-4 py-3 text-[12.5px] text-[var(--color-accent-700)] font-medium">
-          ✓ Settings saved
-        </div>
-      )}
-
-      <button
-        type="submit"
-        disabled={pending || logoUploading}
-        className="rounded-lg bg-[var(--color-accent-500)] hover:bg-[var(--color-accent-600)] disabled:opacity-60 text-white text-[13px] font-medium px-5 py-2.5 transition-colors"
-      >
-        {logoUploading ? "Uploading logo…" : pending ? "Saving…" : "Save settings"}
-      </button>
+      </div>
     </form>
   );
 }
@@ -901,5 +892,17 @@ function TemplatePreview({ type, active, onClick, color }: { type: string, activ
       )}
       <div className="absolute bottom-1 right-2 text-[9px] font-semibold text-[var(--color-ink-400)] capitalize">{type}</div>
     </button>
+  );
+}
+
+function SectionHead({ icon, title, desc }: { icon: AppIconName; title: string; desc: string }) {
+  return (
+    <div className="flex items-start gap-3 mb-5 pb-4 border-b" style={{ borderColor: "rgba(20,20,24,.07)" }}>
+      <AppIcon name={icon} size={32} />
+      <div className="min-w-0">
+        <h2 className="text-[15px] font-medium text-[var(--color-ink-900)]">{title}</h2>
+        <p className="text-[12.5px] text-[var(--color-ink-500)] mt-0.5">{desc}</p>
+      </div>
+    </div>
   );
 }

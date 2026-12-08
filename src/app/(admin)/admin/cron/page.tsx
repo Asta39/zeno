@@ -34,7 +34,7 @@ export default async function AdminCronPage() {
           const stale = last ? hoursAgo(last.createdAt) > 26 : true;
           const failed = last?.status === "error";
           return (
-            <div key={j.key} className="bg-white p-5 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
+            <div key={j.key} className="card p-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-[13.5px] font-semibold">{j.label}</h2>
                 <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium ${
@@ -62,7 +62,7 @@ export default async function AdminCronPage() {
         })}
       </div>
 
-      <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm overflow-hidden">
+      <div className="card overflow-hidden">
         <div className="px-5 pt-4 pb-3">
           <h2 className="text-[13.5px] font-semibold">Run History</h2>
         </div>

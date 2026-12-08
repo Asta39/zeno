@@ -1,5 +1,6 @@
 "use client";
 
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { PanelLeft } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { SignOutButton } from "./SignOutButton";
@@ -24,33 +25,33 @@ const groups = [
   {
     label: null,
     items: [
-      { href: "/admin", label: "Overview", icon: "◧" },
-      { href: "/admin/analytics", label: "Analytics", icon: "📊" },
-      { href: "/admin/health", label: "Health", icon: "🩺" },
-      { href: "/admin/funnel", label: "Activation", icon: "🔻" },
+      { href: "/admin", label: "Overview", icon: "panel" },
+      { href: "/admin/analytics", label: "Analytics", icon: "chart-bar" },
+      { href: "/admin/health", label: "Health", icon: "activity" },
+      { href: "/admin/funnel", label: "Activation", icon: "funnel" },
     ],
   },
   {
     label: "Platform",
     items: [
-      { href: "/admin/orgs", label: "Organizations", icon: "🏢" },
-      { href: "/admin/users", label: "Users", icon: "👥" },
-      { href: "/admin/team", label: "Super Admins", icon: "🛡️" },
-      { href: "/admin/settings", label: "Settings", icon: "⚙️" },
+      { href: "/admin/orgs", label: "Organizations", icon: "grid" },
+      { href: "/admin/users", label: "Users", icon: "users" },
+      { href: "/admin/team", label: "Super Admins", icon: "shield" },
+      { href: "/admin/settings", label: "Settings", icon: "settings" },
     ],
   },
   {
     label: "Billing & Logs",
     items: [
-      { href: "/admin/revenue", label: "Revenue", icon: "📈" },
-      { href: "/admin/billing-payments", label: "Billing Payments", icon: "🧾" },
-      { href: "/admin/purchase-requests", label: "Purchase Requests", icon: "🛒" },
-      { href: "/admin/payments", label: "M-Pesa Logs", icon: "💸" },
-      { href: "/admin/subscriptions", label: "Subscriptions", icon: "💳" },
-      { href: "/admin/cron", label: "Scheduled Jobs", icon: "⏱" },
-      { href: "/admin/ledger-integrity", label: "Ledger Integrity", icon: "⚖️" },
-      { href: "/admin/backups", label: "Org Backups", icon: "🗄️" },
-      { href: "/admin/audit", label: "Audit Log", icon: "📜" },
+      { href: "/admin/revenue", label: "Revenue", icon: "chart-line" },
+      { href: "/admin/billing-payments", label: "Billing Payments", icon: "receipt" },
+      { href: "/admin/purchase-requests", label: "Purchase Requests", icon: "cart" },
+      { href: "/admin/payments", label: "M-Pesa Logs", icon: "bag" },
+      { href: "/admin/subscriptions", label: "Subscriptions", icon: "card" },
+      { href: "/admin/cron", label: "Scheduled Jobs", icon: "clock" },
+      { href: "/admin/ledger-integrity", label: "Ledger Integrity", icon: "sliders" },
+      { href: "/admin/backups", label: "Org Backups", icon: "archive" },
+      { href: "/admin/audit", label: "Audit Log", icon: "history" },
     ],
   },
 ];
@@ -126,7 +127,7 @@ export function AdminSidebar({ userEmail }: { userEmail: string }) {
                       <AnimatedSidebarMenuButton
                         href={it.href}
                         isActive={it.href === activeHref}
-                        icon={<span className="text-[14px] leading-none opacity-80">{it.icon}</span>}
+                        icon={<AppIcon name={it.icon as AppIconName} size={20} />}
                         className={`min-h-[34px] rounded-md text-[13px] ${
                           it.href === activeHref ? "text-red-700" : "text-[var(--color-ink-600)]"
                         }`}

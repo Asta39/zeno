@@ -24,6 +24,7 @@ export function DocListClient({
   isTemplate,
   currentPage,
   showPaidCard = true,
+  hideStatusTiles = false,
 }: {
   orgId: number;
   type: string;
@@ -34,6 +35,7 @@ export function DocListClient({
   isTemplate?: boolean;
   currentPage: number;
   showPaidCard?: boolean;
+  hideStatusTiles?: boolean;
 }) {
   const today = todayISO();
   const router = useRouter();
@@ -133,30 +135,43 @@ export function DocListClient({
   return (
     <div className="space-y-6 mt-6">
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+      {!hideStatusTiles && <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
-          { label: "Draft", value: stats.draft, key: "draft", color: "text-[var(--color-ink-500)]" },
-          { label: "Pending", value: stats.pending, key: "open", color: "text-blue-600" },
-          { label: "Partial", value: stats.partial, key: "partial", color: "text-orange-500" },
-          { label: "Overdue", value: stats.overdue, key: "overdue", color: "text-red-600" },
-          ...(showPaidCard ? [{ label: "Paid", value: stats.paid, key: "paid", color: "text-green-600" }] : []),
-        ].map((s) => (
-          <div
-            key={s.key}
-            onClick={() => updateUrl(q, status === s.key ? "all" : s.key, 1)}
-            className={`card p-3 sm:p-4 cursor-pointer hover:shadow-md transition-shadow min-w-0 ${
-              status === s.key ? "ring-2 ring-[var(--color-accent-500)]" : ""
-            }`}
-          >
-            <div className="text-[10px] sm:text-[11px] uppercase tracking-wider text-[var(--color-ink-500)] font-medium mb-1 truncate">
-              {s.label}
-            </div>
-            <div className={`stat-figure text-base sm:text-lg font-bold truncate ${s.color}`} title={fmtKES(s.value)}>
-              {fmtKES(s.value)}
-            </div>
-          </div>
-        ))}
-      </div>
+          { label: "Draft", value: stats.draft, key: "draft", dot: "#A1A8B3" },
+          { label: "Pending", value: stats.pending, key: "open", dot: "#3B9EFF" },
+          { label: "Partial", value: stats.partial, key: "partial", dot: "#F5A623" },
+          { label: "Overdue", value: stats.overdue, key: "overdue", dot: "#FF5A5A" },
+          ...(showPaidCard ? [{ label: "Paid", value: stats.paid, key: "paid", dot: "#34C759" }] : []),
+        ].map((s) => {
+          const abs = Math.abs(s.value);
+          const sh = Math.floor(abs / 100).toLocaleString("en-KE");
+          const active = status === s.key;
+          return (
+            <button
+              type="button"
+              key={s.key}
+              onClick={() => updateUrl(q, active ? "all" : s.key, 1)}
+              aria-pressed={active}
+              title={`${fmtKES(s.value)} — ${active ? "show all" : `show only ${s.label.toLowerCase()}`}`}
+              className={`card text-left px-4 pt-3.5 pb-3 cursor-pointer transition-transform active:scale-[0.98] min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-500)] ${
+                active ? "ring-2 ring-[var(--color-accent-500)]" : "hover:-translate-y-0.5"
+              }`}
+            >
+              <div className="flex items-center gap-1.5 text-[12px] text-[var(--color-ink-600)] truncate">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: s.dot }} />
+                {s.label}
+              </div>
+              <div className="stat-figure mt-2.5 flex items-baseline gap-1 min-w-0">
+                <span className="text-[11px] tracking-normal text-[var(--color-ink-400)]">KSh</span>
+                <span className="tnum leading-none truncate text-[var(--color-ink-900)]" style={{ fontSize: sh.length > 9 ? 20 : 24, fontWeight: 250, letterSpacing: "-0.035em" }}>
+                  {s.value < 0 ? "-" : ""}{sh}
+                </span>
+                <span className="text-[11.5px] font-light tracking-normal tnum text-[var(--color-ink-400)]">.{(abs % 100).toString().padStart(2, "0")}</span>
+              </div>
+            </button>
+          );
+        })}
+      </div>}
 
       {/* Filters */}
       <div className="flex gap-4 items-center">

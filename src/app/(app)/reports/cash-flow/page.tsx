@@ -5,6 +5,7 @@ import { fmtKES } from "@/lib/money";
 import { PageHeader, TableCard, Th, Td } from "@/components/ui";
 import { PeriodPicker, periodFromSearch, PdfLinks } from "@/components/reportShared";
 
+import { GlassRow, GlassStat } from "@/components/GlassWidgets";
 export const dynamic = "force-dynamic";
 
 export default async function CashFlowPage({
@@ -28,6 +29,16 @@ export default async function CashFlowPage({
     <>
       <PageHeader title="Cash Flow Statement" subtitle={`${from} to ${to}`} />
       <PeriodPicker from={from} to={to} extra={<PdfLinks report="cash-flow" from={from} to={to} />} />
+      <GlassRow>
+        <GlassStat i={0} icon="activity" label="From operations" cents={cf.netOp} caption="day-to-day trading"
+          insight={cf.netOp >= 0 ? "The business is generating cash" : "Day-to-day trading is using cash"} tone={cf.netOp >= 0 ? "good" : "bad"} />
+        <GlassStat i={1} icon="laptop" label="Investing" cents={cf.netInv} caption="fixed assets bought / sold"
+          insight={cf.netInv < 0 ? "Cash put into assets" : cf.netInv > 0 ? "Cash raised from selling assets" : "No asset movement"} />
+        <GlassStat i={2} icon="hand" label="Financing" cents={cf.netFin} caption="loans and owner money"
+          insight={cf.netFin > 0 ? "Cash came in from loans or owners" : cf.netFin < 0 ? "Cash went to repay loans or owners" : "No financing movement"} />
+        <GlassStat i={3} icon="wallet" label="Net change in cash" cents={cf.netChangeActual} caption={`${from} → ${to}`}
+          insight={cf.netChangeActual >= 0 ? "Cash grew over the period" : "Cash shrank over the period"} tone={cf.netChangeActual >= 0 ? "good" : "bad"} />
+      </GlassRow>
       <TableCard>
         <thead className="hairline-b"><tr><Th>Activity</Th><Th right>Amount</Th></tr></thead>
         <tbody>

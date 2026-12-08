@@ -5,6 +5,7 @@ import { fmtKES } from "@/lib/money";
 import { PageHeader, TableCard, Th, Td } from "@/components/ui";
 import { PeriodPicker, periodFromSearch, CsvLink, PdfLinks } from "@/components/reportShared";
 
+import { GlassRow, GlassStat } from "@/components/GlassWidgets";
 export const dynamic = "force-dynamic";
 
 const classLabels: Record<string, string> = {
@@ -52,6 +53,16 @@ export default async function VatPage({
           <PdfLinks report="vat" from={from} to={to} />
         </div>
       } />
+
+      <GlassRow cols={3}>
+        <GlassStat i={0} icon="receipt" label="Output VAT" cents={v.outputVat} caption="charged on your sales" />
+        <GlassStat i={1} icon="bag" label="Input VAT" cents={v.inputVat} caption="paid on purchases (claimable)"
+          share={v.outputVat > 0 ? { pct: Math.round((v.inputVat / v.outputVat) * 100), color: "#34C759", label: `offsets ${Math.min(100, Math.round((v.inputVat / v.outputVat) * 100))}% of output VAT` } : undefined} />
+        <GlassStat i={2} icon="globe" label={v.netVatDue >= 0 ? "VAT payable to KRA" : "VAT credit"} cents={Math.abs(v.netVatDue)} caption="file on iTax by the 20th"
+          chip={v.netVatDue >= 0 ? "Due" : "Carry forward"}
+          insight={v.netVatDue > 0 ? "Pay this with your VAT 3 return" : v.netVatDue < 0 ? "Carried to next month's return" : "Nothing to pay this period"}
+          tone={v.netVatDue > 0 ? "warn" : "good"} />
+      </GlassRow>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div>

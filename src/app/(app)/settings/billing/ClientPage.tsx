@@ -1,5 +1,6 @@
 "use client";
 
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Entitlements } from "@/lib/billing";
@@ -16,24 +17,24 @@ interface PaymentRow {
 }
 
 const INCLUDED_FEATURES = [
-  { icon: "🧾", label: "Invoices, quotes, credit notes", desc: "KRA-compliant VAT on every line" },
-  { icon: "📦", label: "Bills, purchase orders & inventory", desc: "FIFO costing, warehouses, stock transfers" },
-  { icon: "🏦", label: "Bank & M-Pesa reconciliation", desc: "Match statements, categorize, mirror the real books" },
-  { icon: "💳", label: "Payment gateways & customer portal", desc: "M-Pesa/Daraja, Kopo Kopo, card checkout, self-service portal" },
-  { icon: "🧑‍💼", label: "Payroll, loans & salary advances", desc: "PAYE, NSSF, SHIF, AHL — statutory-compliant" },
-  { icon: "🏢", label: "Multi-location reporting", desc: "P&L and cost centers broken down by branch" },
-  { icon: "🖥️", label: "Fixed assets & depreciation", desc: "Full asset register, straight-line depreciation" },
-  { icon: "🔁", label: "Recurring invoices & bills", desc: "Automate billing on a schedule you set" },
-  { icon: "👥", label: "Unlimited staff & role permissions", desc: "Fine-grained access per team member" },
-  { icon: "✨", label: "AI Assistant", desc: "Ask about your numbers, draft documents, get a daily brief" },
+  { icon: "receipt", label: "Invoices, quotes, credit notes", desc: "KRA-compliant VAT on every line" },
+  { icon: "package", label: "Bills, purchase orders & inventory", desc: "FIFO costing, warehouses, stock transfers" },
+  { icon: "wallet", label: "Bank & M-Pesa reconciliation", desc: "Match statements, categorize, mirror the real books" },
+  { icon: "card", label: "Payment gateways & customer portal", desc: "M-Pesa/Daraja, Kopo Kopo, card checkout, self-service portal" },
+  { icon: "user-cog", label: "Payroll, loans & salary advances", desc: "PAYE, NSSF, SHIF, AHL — statutory-compliant" },
+  { icon: "map-pin", label: "Multi-location reporting", desc: "P&L and cost centers broken down by branch" },
+  { icon: "laptop", label: "Fixed assets & depreciation", desc: "Full asset register, straight-line depreciation" },
+  { icon: "repeat", label: "Recurring invoices & bills", desc: "Automate billing on a schedule you set" },
+  { icon: "users", label: "Unlimited staff & role permissions", desc: "Fine-grained access per team member" },
+  { icon: "sparkles", label: "AI Assistant", desc: "Ask about your numbers, draft documents, get a daily brief" },
 ];
 
 const MAINTENANCE_COVERS = [
-  { icon: "☁️", label: "Hosting & uptime", desc: "Your books stay online and backed up, always" },
-  { icon: "🛡️", label: "Security & data backups", desc: "Encrypted, regularly backed up, never lost" },
-  { icon: "🇰🇪", label: "KRA/tax compliance updates", desc: "VAT, PAYE rules kept current automatically" },
-  { icon: "🛠️", label: "New features, at no extra cost", desc: "Every update ships to you the moment it's ready" },
-  { icon: "📞", label: "Direct support", desc: "Call or WhatsApp us when something's not clear" },
+  { icon: "cloud", label: "Hosting & uptime", desc: "Your books stay online and backed up, always" },
+  { icon: "shield", label: "Security & data backups", desc: "Encrypted, regularly backed up, never lost" },
+  { icon: "globe", label: "KRA/tax compliance updates", desc: "VAT, PAYE rules kept current automatically" },
+  { icon: "tools", label: "New features, at no extra cost", desc: "Every update ships to you the moment it's ready" },
+  { icon: "phone", label: "Direct support", desc: "Call or WhatsApp us when something's not clear" },
 ];
 
 const WHY_US = [
@@ -182,8 +183,8 @@ export function BillingClient({
         )}
 
         <div className="card p-6">
-          <div className="text-[12px] font-semibold uppercase tracking-wide text-[var(--color-ink-400)]">Monthly maintenance fee</div>
-          <div className="mt-1 text-[28px] font-bold tnum">
+          <div className="text-[12.5px] text-[var(--color-ink-600)]">Monthly maintenance fee</div>
+          <div className="mt-1 text-[34px] stat-figure tnum">
             {entitlements.monthlyFeeCents > 0 ? fmtKES(entitlements.monthlyFeeCents) : "Not set yet"}
           </div>
           {entitlements.nextMaintenanceDueAt && (
@@ -219,7 +220,7 @@ export function BillingClient({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">
           {INCLUDED_FEATURES.map((f) => (
             <div key={f.label} className="card p-4 flex items-start gap-3">
-              <span className="text-[20px] shrink-0">{f.icon}</span>
+              <AppIcon name={f.icon as AppIconName} size={30} />
               <div>
                 <div className="text-[13.5px] font-semibold text-[var(--color-ink-900)]">{f.label}</div>
                 <div className="text-[12px] text-[var(--color-ink-500)] mt-0.5">{f.desc}</div>
@@ -235,7 +236,7 @@ export function BillingClient({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-8">
           {MAINTENANCE_COVERS.map((f) => (
             <div key={f.label} className="flex items-start gap-3">
-              <span className="text-[18px] shrink-0">{f.icon}</span>
+              <AppIcon name={f.icon as AppIconName} size={26} />
               <div>
                 <div className="text-[13.5px] font-semibold text-[var(--color-ink-900)]">{f.label}</div>
                 <div className="text-[12px] text-[var(--color-ink-500)] mt-0.5">{f.desc}</div>

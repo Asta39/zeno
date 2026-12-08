@@ -25,7 +25,7 @@ export function AddSuperAdminForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm p-4 flex flex-wrap items-end gap-3">
+    <form onSubmit={handleSubmit} className="card p-4 flex flex-wrap items-end gap-3">
       <label className="flex-1 min-w-[220px]">
         <span className="text-[12px] font-medium text-[var(--color-ink-600)]">Add super admin by email</span>
         <input

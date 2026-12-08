@@ -1,0 +1,178 @@
+/* Frost Glass: brand system material. Drop into any web project. */
+:root {
+  --fg-accent: #d7ff3a;
+  --fg-font: "Inter", "SF Pro Display", "Geist", system-ui, sans-serif;
+  --fg-text: rgba(255,255,255,.94);
+  --fg-text-2: rgba(255,255,255,.62);
+  --fg-fill: rgba(255,255,255,.10);
+  --fg-fill-strong: rgba(255,255,255,.16);
+  --fg-rim-hi: rgba(255,255,255,.38);
+  --fg-rim-lo: rgba(255,255,255,.08);
+  --fg-blur: 32px;
+  --fg-sat: 160%;
+  --fg-shadow: 0 24px 60px -20px rgba(0,0,0,.45);
+  --fg-ease: cubic-bezier(.2,.8,.2,1);
+  --fg-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.fg-light {
+  --fg-text: rgba(20,20,24,.92);
+  --fg-text-2: rgba(20,20,24,.55);
+  --fg-fill: rgba(255,255,255,.50);
+  --fg-fill-strong: rgba(255,255,255,.66);
+  --fg-rim-hi: rgba(255,255,255,.9);
+  --fg-rim-lo: rgba(255,255,255,.3);
+  --fg-shadow: 0 24px 60px -24px rgba(40,40,60,.28);
+}
+
+/* ---------- Backdrop ---------- */
+.fg-backdrop {
+  position: relative; isolation: isolate; min-height: 100%;
+  background: var(--fg-bg-image, none) center/cover no-repeat, var(--fg-mood);
+  color: var(--fg-text); font-family: var(--fg-font);
+}
+.fg-backdrop::after { /* film grain over everything */
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 50;
+  background-image: var(--fg-grain); opacity: .07; mix-blend-mode: overlay;
+}
+.fg-mood-ember   { --fg-mood: radial-gradient(60% 50% at 30% 35%, #ff8a2a 0%, transparent 70%), radial-gradient(50% 60% at 75% 70%, #7a0d0d 0%, transparent 70%), linear-gradient(120deg, #e2b597, #3a0707); }
+.fg-mood-orchid  { --fg-mood: radial-gradient(55% 50% at 35% 30%, #ff3cc7 0%, transparent 70%), radial-gradient(50% 60% at 70% 75%, #4b1258 0%, transparent 70%), linear-gradient(140deg, #d98ad0, #1d0820); }
+.fg-mood-acid    { --fg-mood: radial-gradient(45% 45% at 50% 40%, #3bff4c 0%, transparent 70%), linear-gradient(180deg, #0a1a0b, #020402); }
+.fg-mood-glacier { --fg-mood: radial-gradient(55% 50% at 30% 30%, #9fd4ff 0%, transparent 70%), radial-gradient(50% 55% at 75% 75%, #1b3d6e 0%, transparent 70%), linear-gradient(150deg, #c7d6e3, #0e1a2c); }
+.fg-mood-honey   { --fg-mood: radial-gradient(55% 50% at 40% 35%, #ffd34a 0%, transparent 70%), radial-gradient(50% 50% at 70% 75%, #8a4b00 0%, transparent 70%), linear-gradient(140deg, #efe2b0, #2a1800); }
+.fg-mood-mist    { --fg-mood: radial-gradient(40% 40% at 25% 30%, #ffc3e1 0%, transparent 70%), radial-gradient(40% 40% at 75% 65%, #bfe6ff 0%, transparent 70%), radial-gradient(35% 35% at 55% 85%, #e8ffc2 0%, transparent 70%), #eceef1; }
+
+/* ---------- Glass material ---------- */
+.fg-glass {
+  position: relative; overflow: hidden;
+  background: linear-gradient(160deg, var(--fg-fill-strong), var(--fg-fill) 55%);
+  -webkit-backdrop-filter: blur(var(--fg-blur)) saturate(var(--fg-sat));
+          backdrop-filter: blur(var(--fg-blur)) saturate(var(--fg-sat));
+  box-shadow:
+    inset 1px 1px 0 var(--fg-rim-hi),
+    inset -1px -1px 0 var(--fg-rim-lo),
+    inset 0 -14px 28px -18px rgba(0,0,0,.35),
+    var(--fg-shadow);
+  color: var(--fg-text);
+}
+.fg-glass::before, .fg-glass::after { /* specular blobs */
+  content: ""; position: absolute; pointer-events: none; border-radius: 50%;
+  filter: blur(18px); background: #fff;
+}
+.fg-glass::before { width: 45%; height: 35%; top: -12%; left: -8%; opacity: .14; }
+.fg-glass::after  { width: 30%; height: 30%; bottom: -10%; right: -6%; opacity: .07; }
+.fg-glass > * { position: relative; z-index: 1; }
+
+.fg-tile  { border-radius: 40px; padding: 22px; aspect-ratio: 1 / 1.05; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; }
+.fg-panel { border-radius: 32px; padding: 24px; }
+.fg-pill  { border-radius: 999px; padding: 14px 26px; display: inline-flex; align-items: center; gap: 16px; }
+.fg-row   { border-radius: 24px; padding: 14px 18px; display: flex; align-items: center; gap: 14px; }
+.fg-depth-1 { --fg-blur: 48px; opacity: .85; transform: scale(.96); }
+.fg-depth-2 { --fg-blur: 64px; opacity: .6;  transform: scale(.92); filter: blur(1.5px); }
+
+.fg-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+
+/* ---------- Controls ---------- */
+.fg-icon-btn {
+  width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: #fff; color: #111; cursor: pointer; transition: transform .2s var(--fg-ease);
+}
+.fg-icon-btn:active { transform: scale(.94); }
+.fg-icon-btn.is-accent { background: var(--fg-accent); }
+.fg-dots-nav { display: flex; gap: 8px; justify-content: center; }
+.fg-dots-nav i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .35; }
+.fg-dots-nav i.on { opacity: 1; }
+.fg-chip { font-size: 12px; padding: 6px 12px; border-radius: 999px; background: var(--fg-fill-strong); color: var(--fg-text); }
+
+/* ---------- Type ---------- */
+.fg-num   { font-weight: 200; font-size: clamp(56px, 9vw, 112px); letter-spacing: -.04em; line-height: .95; text-shadow: 0 0 24px rgba(255,255,255,.35); font-variant-numeric: tabular-nums; }
+.fg-title { font-size: 16px; font-weight: 400; color: var(--fg-text); }
+.fg-label { font-size: 13px; font-weight: 400; color: var(--fg-text-2); }
+.fg-display { font-weight: 300; font-style: italic; font-size: clamp(30px, 5vw, 48px); letter-spacing: -.02em; line-height: 1.05; }
+.fg-dots  { font-family: "DotGothic16", "Doto", monospace; letter-spacing: .02em; } /* dot-matrix feature figure */
+.fg-scrim { background: rgba(0,0,0,.22); border-radius: 14px; padding: 4px 8px; }
+
+/* ---------- Motion ---------- */
+@keyframes fg-rise { from { opacity: 0; transform: translateY(10px); filter: blur(6px); } }
+.fg-rise { animation: fg-rise .55s var(--fg-ease) both; animation-delay: calc(var(--i, 0) * 50ms); }
+
+/* ---------- Fallbacks ---------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .fg-glass { background: rgba(40,40,48,.82); }
+  .fg-light .fg-glass, .fg-glass.fg-light { background: rgba(255,255,255,.9); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .fg-glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(40,40,48,.92); }
+  .fg-light .fg-glass { background: rgba(255,255,255,.95); }
+}
+@media (prefers-reduced-motion: reduce) { .fg-rise { animation: none; } }
+
+/* ---------- Zeno widget extensions ---------- */
+.fg-stage { border-radius: 32px; padding: 14px; overflow: hidden; }
+@media (min-width: 640px) { .fg-stage { padding: 18px; } }
+.fg-widget { border-radius: 28px; padding: 16px 18px 16px; display: flex; flex-direction: column; min-height: 168px; }
+.fg-widget:is(a) { transition: transform .2s var(--fg-ease); }
+.fg-widget:is(a):active { transform: scale(.98); }
+.fg-wnum { font-weight: 250; letter-spacing: -.035em; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 0 22px rgba(255,255,255,.28); white-space: nowrap; }
+.fg-track { height: 6px; border-radius: 999px; background: rgba(255,255,255,.14); overflow: hidden; }
+.fg-track > i { display: block; height: 100%; border-radius: inherit; }
+.fg-ticks { display: flex; gap: 3px; height: 6px; }
+.fg-ticks > i { flex: 1; border-radius: 2px; background: rgba(255,255,255,.14); }
+.fg-stage.fg-backdrop { min-height: 0; }
+/* Deeper glacier for the dashboard: keeps white text >= 4.5:1 everywhere. */
+.fg-mood-zeno { --fg-mood:
+  radial-gradient(45% 55% at 18% 20%, #3f7fd0 0%, transparent 70%),
+  radial-gradient(40% 50% at 82% 30%, #6a4bd6 0%, transparent 72%),
+  radial-gradient(50% 60% at 60% 95%, #0f8f9a 0%, transparent 70%),
+  linear-gradient(150deg, #1b2a44, #0a0f1c); }
+
+/* ---------- Light pastel stage + flicker fixes ---------- */
+/* Grain is baked into the backdrop image, so drop the live overlay: a
+   mix-blend-mode layer above backdrop-filter forces a full re-composite every
+   frame and shows up as flicker. */
+.fg-stage.fg-backdrop::after { display: none; }
+/* Rise without animating `filter`: blurring an element that itself uses
+   backdrop-filter re-samples the backdrop each frame (the "flickering lights"). */
+@keyframes fg-rise-soft { from { opacity: 0; transform: translateY(8px); } }
+.fg-stage .fg-rise { animation: fg-rise-soft .5s var(--fg-ease) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+.fg-stage .fg-glass { transform: translateZ(0); backface-visibility: hidden; }
+/* Plain app cards placed inside a stage take on the light glass material. */
+.fg-stage .card {
+  position: relative;
+  background: linear-gradient(160deg, rgba(255,255,255,.72), rgba(255,255,255,.52) 60%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+          backdrop-filter: blur(28px) saturate(150%);
+  border: 0;
+  border-radius: 28px;
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,.95), inset -1px -1px 0 rgba(255,255,255,.35), 0 20px 50px -28px rgba(60,50,110,.35);
+  transform: translateZ(0);
+}
+.fg-stage h2 { color: rgba(20,20,24,.85); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .fg-stage .card { background: rgba(255,255,255,.92); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .fg-stage .card { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255,255,255,.96); }
+}
+@media (prefers-reduced-motion: reduce) { .fg-stage .fg-rise { animation: none; } }
+/* Ring tracks read as frosted grooves on glass instead of grey plastic. */
+.fg-stage svg circle[stroke="var(--color-ink-100)"] { stroke: rgba(255,255,255,.75); }
+
+/* ---------- Bare mode: glass cards straight on the page, no backdrop ---------- */
+/* With nothing behind them to frost, the cards get a near-opaque white fill,
+   a bright rim and a soft lifted shadow so they still read as glass panes. */
+.fg-stage.fg-bare { padding: 0; border-radius: 0; overflow: visible; background: none; }
+.fg-bare .fg-glass,
+.fg-bare .card {
+  background: linear-gradient(160deg, rgba(255,255,255,.98), rgba(255,255,255,.82) 60%, rgba(250,248,252,.9));
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  border: 0;
+  border-radius: 28px;
+  box-shadow:
+    inset 1px 1px 0 #fff,
+    inset -1px -1px 0 rgba(20,20,24,.04),
+    0 0 0 .5px rgba(20,20,24,.06),
+    0 1px 2px rgba(20,20,24,.04),
+    0 18px 40px -22px rgba(40,30,80,.22);
+}
+.fg-bare .fg-glass::before { opacity: .5; }
+.fg-bare .fg-glass::after  { opacity: .2; }

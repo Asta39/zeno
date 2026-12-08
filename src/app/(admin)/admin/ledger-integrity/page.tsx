@@ -37,7 +37,7 @@ export default async function LedgerIntegrityPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
+        <div className="card p-4">
           <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--color-ink-400)]">Last run</div>
           <div className="mt-1 text-[13px] font-medium">
             {lastRun ? (
@@ -49,17 +49,17 @@ export default async function LedgerIntegrityPage() {
             )}
           </div>
         </div>
-        <div className="bg-white p-4 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
+        <div className="card p-4">
           <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--color-ink-400)]">Open errors</div>
           <div className={`mt-1 text-[18px] font-semibold tnum ${errorCount > 0 ? "text-[var(--color-bad)]" : ""}`}>{errorCount}</div>
         </div>
-        <div className="bg-white p-4 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
+        <div className="card p-4">
           <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--color-ink-400)]">Open warnings</div>
           <div className={`mt-1 text-[18px] font-semibold tnum ${warningCount > 0 ? "text-amber-700" : ""}`}>{warningCount}</div>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm overflow-hidden">
+      <div className="card overflow-hidden">
         <table className="w-full text-left text-[12.5px]">
           <thead className="border-b border-[var(--color-ink-100)] text-[11px] uppercase tracking-wide text-[var(--color-ink-400)]">
             <tr>

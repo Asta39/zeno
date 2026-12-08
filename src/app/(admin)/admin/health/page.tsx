@@ -88,7 +88,7 @@ export default async function AdminHealthPage() {
   const issueCount = failedEvents.length + overdueRecurring.length + failedSms.length + stuck.length;
 
   const Section = ({ title, count, tone, children }: { title: string; count: number; tone: "bad" | "warn"; children: React.ReactNode }) => (
-    <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm overflow-hidden">
+    <div className="card overflow-hidden">
       <div className="flex items-center gap-2.5 px-5 pt-4 pb-3">
         <h2 className="text-[13.5px] font-semibold">{title}</h2>
         <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold tnum ${
@@ -119,7 +119,7 @@ export default async function AdminHealthPage() {
         </span>
       </div>
 
-      <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm p-5">
+      <div className="card p-5">
         <div className="flex items-baseline justify-between mb-3">
           <h2 className="text-[13.5px] font-semibold">Churn trend</h2>
           <span className="text-[11.5px] text-[var(--color-ink-400)]">last 12 weeks · suspended + trial lapsed</span>

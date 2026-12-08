@@ -44,9 +44,9 @@ export default async function AdminRevenuePage() {
   const arrCents = mrrCents * 12;
 
   const Stat = ({ label, value, sub }: { label: string; value: string; sub?: string }) => (
-    <div className="bg-white p-5 rounded-xl border border-[var(--color-ink-200)] shadow-sm">
-      <div className="text-[12.5px] font-medium text-[var(--color-ink-400)]">{label}</div>
-      <div className="text-[26px] font-semibold tracking-tight tnum mt-1.5 leading-none">{value}</div>
+    <div className="card p-5">
+      <div className="text-[12.5px] text-[var(--color-ink-600)]">{label}</div>
+      <div className="text-[32px] stat-figure tnum mt-1.5 leading-none">{value}</div>
       {sub && <div className="text-[11.5px] mt-2 text-[var(--color-ink-400)]">{sub}</div>}
     </div>
   );
@@ -88,13 +88,13 @@ export default async function AdminRevenuePage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm overflow-hidden">
+        <div className="card overflow-hidden">
           <div className="px-5 pt-4 pb-3">
             <h2 className="text-[13.5px] font-semibold">Maintenance due within 30 days</h2>
           </div>
           <OrgTable rows={dueSoon} empty="Nothing due in the next 30 days." dateKey="nextMaintenanceDueAt" />
         </div>
-        <div className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm overflow-hidden">
+        <div className="card overflow-hidden">
           <div className="px-5 pt-4 pb-3">
             <h2 className="text-[13.5px] font-semibold">On trial</h2>
           </div>

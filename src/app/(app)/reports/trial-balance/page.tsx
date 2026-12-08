@@ -5,6 +5,7 @@ import { fmtKES } from "@/lib/money";
 import { PageHeader, TableCard, Th, Td } from "@/components/ui";
 import { PeriodPicker, periodFromSearch, CsvLink, PdfLinks } from "@/components/reportShared";
 
+import { GlassRow, GlassStat } from "@/components/GlassWidgets";
 export const dynamic = "force-dynamic";
 
 export default async function TrialBalancePage({
@@ -43,6 +44,13 @@ export default async function TrialBalancePage({
           <PdfLinks report="trial-balance" from={from} to={to} />
         </div>
       } />
+      <GlassRow cols={3}>
+        <GlassStat i={0} icon="trending-up" label="Total debits" cents={totalDr} caption={`${rows.length} accounts with activity`} />
+        <GlassStat i={1} icon="activity" label="Total credits" cents={totalCr} caption={`through ${to}`} />
+        <GlassStat i={2} icon="shield" label="Status" value={totalDr === totalCr ? "Balanced" : "Off"} caption="debits must equal credits"
+          insight={totalDr === totalCr ? "Every debit has a matching credit" : `Out by ${fmtKES(Math.abs(totalDr - totalCr))}: something is posted wrong`}
+          tone={totalDr === totalCr ? "good" : "bad"} />
+      </GlassRow>
       <TableCard>
         <thead className="hairline-b">
           <tr><Th>Code</Th><Th>Account</Th><Th right>Debits</Th><Th right>Credits</Th></tr>

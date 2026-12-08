@@ -105,9 +105,11 @@ export async function quoteConversion(months = 6) {
     // "converted" as the terminal state). Counting "accepted" here meant
     // every org's actually-converted quotes were invisible to this metric,
     // permanently showing 0% conversion regardless of real activity.
+    // count(*) comes back from Postgres as a string (bigint): convert before
+    // adding, or "7" + "8" concatenates to "78" (this once showed 411%).
     const accepted =
-      (inMonth.find((r) => r.status === "accepted")?.count || 0) +
-      (inMonth.find((r) => r.status === "converted")?.count || 0);
+      Number(inMonth.find((r) => r.status === "accepted")?.count ?? 0) +
+      Number(inMonth.find((r) => r.status === "converted")?.count ?? 0);
     return { label: m.label, rate: total > 0 ? Math.round((Number(accepted) / total) * 100) : 0, total, accepted: Number(accepted) };
   });
   const totalAll = series.reduce((s, m) => s + m.total, 0);

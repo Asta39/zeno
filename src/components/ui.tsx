@@ -143,28 +143,41 @@ export function StatCard({
    *  a smaller, wrapping size that always fits its own card instead. */
   compact?: boolean;
 }) {
-  const toneClass =
-    tone === "good"
-      ? "text-[var(--color-good)]"
-      : tone === "bad"
-      ? "text-[var(--color-bad)]"
-      : tone === "warn"
-      ? "text-[var(--color-warn)]"
-      : "";
-  const amountClass = compact
-    ? "stat-figure text-[19px] font-semibold tracking-tight tnum mt-1 break-words"
-    : "stat-figure money-lg mt-1";
+  // Glass-widget layout (matches the Home widgets): quiet label with a tone
+  // dot, a thin oversized figure with small "KSh" and cents, and the hint
+  // under a hairline.
+  const toneColor =
+    tone === "good" ? "var(--color-good)" : tone === "bad" ? "var(--color-bad)" : tone === "warn" ? "var(--color-warn)" : undefined;
+  const figureColor = tone === "bad" || tone === "warn" ? toneColor : "var(--color-ink-900)";
+  const neg = (cents ?? 0) < 0;
+  const abs = Math.abs(cents ?? 0);
+  const shillings = Math.floor(abs / 100).toLocaleString("en-KE");
+  const centsPart = (abs % 100).toString().padStart(2, "0");
+  // Shrink with the digit count so long amounts never overflow the card.
+  const len = shillings.length + (neg ? 1 : 0);
+  const size = compact ? (len <= 7 ? 24 : len <= 9 ? 21 : 18) : len <= 7 ? 34 : len <= 9 ? 29 : 25;
   return (
-    <div className="card px-5 py-4">
-      <div className="text-[12.5px] text-[var(--color-ink-600)]">{label}</div>
+    <div className="card px-5 pt-4 pb-3.5 flex flex-col">
+      <div className="flex items-center gap-2 text-[12.5px] text-[var(--color-ink-600)]">
+        {toneColor && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: toneColor }} />}
+        <span className="truncate">{label}</span>
+      </div>
       {cents !== undefined ? (
-        <div className={`${amountClass} ${toneClass}`}>{fmtKES(cents)}</div>
+        <div className="stat-figure mt-3 flex items-baseline gap-1 min-w-0 flex-wrap" style={{ color: figureColor }}>
+          <span className="text-[11.5px] font-normal tracking-normal text-[var(--color-ink-400)]">KSh</span>
+          <span className="tnum leading-none" style={{ fontSize: size, fontWeight: 250, letterSpacing: "-0.035em" }}>
+            {neg ? "-" : ""}{shillings}
+          </span>
+          <span className="text-[12.5px] font-light tracking-normal tnum text-[var(--color-ink-400)]">.{centsPart}</span>
+        </div>
       ) : (
-        <div className={`${amountClass} text-[var(--color-ink-300)]`}>---</div>
+        <div className="stat-figure mt-3 leading-none text-[var(--color-ink-300)]" style={{ fontSize: size, fontWeight: 250 }}>---</div>
       )}
       {(hint || emptyHint) && (
-        <div className="text-[11.5px] text-[var(--color-ink-400)] mt-0.5">
-          {cents === undefined && emptyHint ? emptyHint : hint}
+        <div className="mt-auto pt-3">
+          <div className="border-t pt-2 text-[11.5px] text-[var(--color-ink-400)]" style={{ borderColor: "rgba(20,20,24,.07)" }}>
+            {cents === undefined && emptyHint ? emptyHint : hint}
+          </div>
         </div>
       )}
     </div>

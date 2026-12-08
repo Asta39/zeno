@@ -1,3 +1,4 @@
+import { AppIcon } from "@/components/AppIcon";
 import { getReceiptByToken } from "@/lib/receipts/tokens";
 import { fmtKES } from "@/lib/money";
 
@@ -11,7 +12,7 @@ export default async function PublicReceiptPage(props: { params: Promise<{ token
     return (
       <div className="min-h-screen flex items-center justify-center bg-[var(--color-ink-50,#f8fafc)] px-4">
         <div className="text-center">
-          <div className="text-4xl mb-3">🧾</div>
+          <div className="flex justify-center mb-3"><AppIcon name="receipt" size={52} /></div>
           <h1 className="text-lg font-semibold mb-1">Receipt not found</h1>
           <p className="text-sm text-gray-500">This link is invalid or has been revoked.</p>
         </div>

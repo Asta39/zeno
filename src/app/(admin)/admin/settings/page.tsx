@@ -25,7 +25,7 @@ export default async function AdminSettingsPage() {
         </p>
       </div>
 
-      <section className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm p-5">
+      <section className="card p-5">
         <h2 className="text-[15px] font-semibold mb-4">Pricing &amp; platform org</h2>
         <PlatformSettingsForm
           trialDays={settings.trialDays}
@@ -37,7 +37,7 @@ export default async function AdminSettingsPage() {
         />
       </section>
 
-      <section className="bg-white rounded-xl border border-[var(--color-ink-200)] shadow-sm p-5">
+      <section className="card p-5">
         <h2 className="text-[15px] font-semibold">Platform-wide announcement</h2>
         <p className="text-[var(--color-ink-500)] text-[12.5px] mt-1 mb-4">
           Broadcast a banner to every tenant's app — maintenance windows, new features, pricing changes. One live at a time.
