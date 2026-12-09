@@ -3,17 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import s from "./site.module.css";
 
-const LINKS = [
-  { href: "#accounting", label: "Accounting" },
-  { href: "#crm", label: "CRM" },
-  { href: "#payroll", label: "Payroll" },
-  { href: "#pricing", label: "Pricing" },
-  { href: "/login", label: "Log in" },
-];
+type NavLink = { href: string; label: string };
 
 /** Phone and small-tablet menu inside the pill header (hidden from 900px up,
  *  where the links sit in the pill itself). */
-export function NavMenu() {
+export function NavMenu({ links }: { links: NavLink[] }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -47,7 +41,7 @@ export function NavMenu() {
         </span>
       </button>
       <nav id="site-menu" aria-label="Menu" className={`${s.menuPanel} ${open ? s.menuPanelOpen : ""}`} hidden={!open}>
-        {LINKS.map((l) => (
+        {links.map((l) => (
           <a key={l.href} href={l.href} onClick={() => setOpen(false)}>
             {l.label}
           </a>
