@@ -179,14 +179,17 @@
 .logo {
   justify-self: start;
   display: inline-flex;
-  gap: 10px;
+  gap: 9px;
   align-items: center;
-  font: 500 1.1875rem/1 var(--f-display);
+  font: 500 1.25rem/1 var(--f-display);
+  letter-spacing: -0.01em;
   color: var(--g900);
   text-decoration: none;
 }
 .logo img {
-  border-radius: 7px;
+  display: block;
+  width: 26px;
+  height: auto;
 }
 .navLinks {
   display: flex;

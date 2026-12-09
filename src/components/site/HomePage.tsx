@@ -103,7 +103,7 @@ export function HomePage() {
       <header className={s.nav}>
         <div className={s.navInner}>
           <Link href="/" className={s.logo} aria-label="Zeno home">
-            <Image src="/images/brand/zeno-icon.png" alt="" width={28} height={28} />
+            <Image src="/site/zeno-mark.png" alt="" width={26} height={24} priority />
             Zeno
           </Link>
           <nav className={s.navLinks} aria-label="Main">
@@ -458,7 +458,7 @@ export function HomePage() {
         <div className={s.footInner}>
           <div className={s.footBrand}>
             <Link href="/" className={s.logo}>
-              <Image src="/images/brand/zeno-icon.png" alt="" width={28} height={28} />
+              <Image src="/site/zeno-mark.png" alt="" width={26} height={24} priority />
               Zeno
             </Link>
             <p>M-Pesa-first accounting, CRM and payroll for Kenyan businesses.</p>
