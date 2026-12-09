@@ -10,8 +10,11 @@
   --g600: #515154;
   --g700: #3a3a3c;
   --g900: #1d1d1f;
-  --accent: #0f766e;
-  --accent8: #115e59;
+  /* Neon accent: a fill, never a text colour on light backgrounds (it reads
+     at about 1.1:1 on --g50). Text on it is --g900. */
+  --accent: #f4ff16;
+  --accent8: #e3ee00;
+  --on-accent: var(--g900);
   --gold: #c1a576;
   --paid: #1e7b34;
   --paid-bg: #e8f5ec;
@@ -34,11 +37,11 @@
   overflow-x: clip;
 }
 .site ::selection {
-  background: #ccfbf1;
+  background: var(--accent);
   color: var(--g900);
 }
 .site :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--g900);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -98,7 +101,7 @@
   padding: 0 24px;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font: 500 1.0625rem/1 var(--f-sans);
   text-decoration: none;
   white-space: nowrap;
@@ -126,7 +129,9 @@
   color: var(--g50);
 }
 .inline {
-  color: var(--accent);
+  color: var(--g900);
+  text-decoration: none;
+  background: linear-gradient(transparent 60%, var(--accent) 60%);
   font-weight: 500;
   text-decoration: none;
 }
@@ -363,9 +368,13 @@
   }
 }
 .eyebrow {
-  font: 500 0.9375rem/1.3 var(--f-sans);
+  display: inline-block;
+  font: 500 0.875rem/1 var(--f-sans);
   letter-spacing: 0.01em;
-  color: var(--accent);
+  color: var(--on-accent);
+  background: var(--accent);
+  padding: 6px 12px;
+  border-radius: 999px;
 }
 .h2 {
   font: 500 clamp(2rem, 1.5rem + 2.2vw, 3rem) / 1.1 var(--f-display);
@@ -1086,7 +1095,7 @@
   padding-bottom: 20px;
 }
 .cmpHead span:nth-child(2) {
-  color: var(--accent);
+  color: var(--g900);
 }
 .cmpRow + .cmpRow {
   border-top: 0.5px solid var(--g100);
@@ -1144,7 +1153,7 @@
     color: var(--g400);
   }
   .cmpZeno .cmpTag {
-    color: var(--accent);
+    color: var(--g900);
   }
 }
 
@@ -1195,8 +1204,9 @@
   font-weight: 500;
 }
 .legal a {
-  color: var(--accent);
-  text-underline-offset: 3px;
+  color: var(--g900);
+  text-decoration: none;
+  background: linear-gradient(transparent 60%, var(--accent) 60%);
 }
 .legalSwitch {
   display: flex;
@@ -1313,7 +1323,7 @@
   box-shadow: var(--sh-sm);
 }
 .planBest {
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--g900);
 }
 .planFlag {
   position: absolute;
@@ -1325,7 +1335,7 @@
   padding: 0 10px;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font: 500 0.8125rem/1 var(--f-sans);
 }
 .planName {
@@ -1367,7 +1377,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--g900);
   transform: translateY(-2px);
 }
 .planBtn {
@@ -1455,7 +1465,7 @@
   color: var(--g900);
 }
 .req input:focus {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--g900);
   outline-offset: 0;
   background: #fff;
 }
