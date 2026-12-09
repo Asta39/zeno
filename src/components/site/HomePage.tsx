@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Outfit, Geist, Instrument_Serif } from "next/font/google";
 import { RevealOnScroll, CountToZero } from "./site-motion";
 import { SITE_FAQS } from "./site-faqs";
+import { NavMenu } from "./NavMenu";
 import s from "./site.module.css";
 
 const display = Outfit({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-display" });
@@ -118,6 +119,7 @@ export function HomePage() {
             <Link className={`${s.btn} ${s.btnSm}`} href={DEMO} prefetch={false}>
               See it live
             </Link>
+            <NavMenu />
           </div>
         </div>
       </header>

@@ -913,3 +913,123 @@
     width: min(520px, 100%);
   }
 }
+
+/* ---------- phone menu (below 900px) ---------- */
+.navInner {
+  position: relative;
+}
+.menuRoot {
+  display: none;
+}
+@media (max-width: 899px) {
+  .menuRoot {
+    display: block;
+  }
+  .navLogin {
+    display: none;
+  }
+  .navRight {
+    gap: 4px;
+  }
+}
+.menuBtn {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: var(--g900);
+}
+.menuBtn:hover {
+  background: var(--g100);
+}
+.burger {
+  position: relative;
+  width: 18px;
+  height: 12px;
+  display: block;
+}
+.burger i {
+  position: absolute;
+  left: 0;
+  width: 18px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), top 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.burger i:first-child {
+  top: 2px;
+}
+.burger i:last-child {
+  top: 8.5px;
+}
+.burgerOpen i:first-child {
+  top: 5.25px;
+  transform: rotate(45deg);
+}
+.burgerOpen i:last-child {
+  top: 5.25px;
+  transform: rotate(-45deg);
+}
+.menuPanel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 8px);
+  display: grid;
+  padding: 8px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border: 0.5px solid var(--g200);
+  box-shadow: 0 2px 6px rgba(29, 29, 31, 0.08), 0 16px 32px -8px rgba(29, 29, 31, 0.18);
+}
+.menuPanel[hidden] {
+  display: none;
+}
+.menuPanelOpen {
+  animation: menuIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes menuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.menuPanel a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 16px;
+  font: 500 1.0625rem/1 var(--f-sans);
+  color: var(--g900);
+  text-decoration: none;
+}
+.menuPanel a:hover,
+.menuPanel a:focus-visible {
+  background: var(--g100);
+}
+.menuPanel a:last-child {
+  margin-top: 4px;
+  border-top: 0.5px solid var(--g200);
+  border-radius: 0 0 16px 16px;
+  color: var(--g600);
+}
+@media (prefers-reduced-motion: reduce) {
+  .menuPanelOpen {
+    animation: none;
+  }
+  .burger i {
+    transition: none;
+  }
+}
