@@ -113,7 +113,7 @@ export default function ZenoVsOtherSystemsPage() {
             </Link>
           </div>
           <p className={s.note}>
-            Or see <Link className={s.inline} href="/#pricing">pricing</Link> and{" "}
+            Or see <Link className={s.inline} href="/pricing">pricing</Link> and{" "}
             <Link className={s.inline} href="/#faq">common questions</Link>.
           </p>
         </div>

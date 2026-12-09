@@ -7,16 +7,14 @@ import s from "./site.module.css";
 export const DEMO = "/demo";
 export const TRIAL = "/signup";
 
-/** Pill header, footer, fonts and tokens shared by every public page
- *  (homepage, /vs/competitors, /privacy, /terms). On the homepage the
- *  section links are in-page anchors; elsewhere they point back to "/". */
-export function SiteShell({ children, home = false }: { children: React.ReactNode; home?: boolean }) {
-  const base = home ? "" : "/";
+/** Pill header, footer, fonts and tokens shared by every public page:
+ *  homepage, module pages, pricing, compare, legal, 404. */
+export function SiteShell({ children }: { children: React.ReactNode }) {
   const sections = [
-    { href: `${base}#accounting`, label: "Accounting" },
-    { href: `${base}#crm`, label: "CRM" },
-    { href: `${base}#payroll`, label: "Payroll" },
-    { href: `${base}#pricing`, label: "Pricing" },
+    { href: "/features/accounting", label: "Accounting" },
+    { href: "/features/crm", label: "CRM" },
+    { href: "/features/payroll", label: "Payroll" },
+    { href: "/pricing", label: "Pricing" },
   ];
 
   return (
@@ -33,9 +31,9 @@ export function SiteShell({ children, home = false }: { children: React.ReactNod
           </Link>
           <nav className={s.navLinks} aria-label="Main">
             {sections.map((l) => (
-              <a key={l.href} href={l.href}>
+              <Link key={l.href} href={l.href}>
                 {l.label}
-              </a>
+              </Link>
             ))}
           </nav>
           <div className={s.navRight}>
@@ -71,9 +69,9 @@ export function SiteShell({ children, home = false }: { children: React.ReactNod
             <div>
               <p className={s.footHead}>Product</p>
               {sections.map((l) => (
-                <a key={l.href} href={l.href}>
+                <Link key={l.href} href={l.href}>
                   {l.label}
-                </a>
+                </Link>
               ))}
             </div>
             <div>

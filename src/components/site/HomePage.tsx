@@ -2,97 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { RevealOnScroll, CountToZero } from "./site-motion";
 import { SITE_FAQS } from "./site-faqs";
-import { SiteShell, DEMO, TRIAL } from "./SiteShell";
+import { SiteShell, DEMO } from "./SiteShell";
+import { Ctas, DeviceShot, Feature } from "./blocks";
 import s from "./site.module.css";
-
-
-function Ctas({ night = false }: { night?: boolean }) {
-  return (
-    <div className={s.ctas}>
-      <Link className={s.btn} href={DEMO} prefetch={false}>
-        See it live
-      </Link>
-      <Link className={night ? `${s.tlink} ${s.tlinkNight}` : s.tlink} href={TRIAL}>
-        Start 30-day free trial ›
-      </Link>
-    </div>
-  );
-}
-
-type Device = { src: string; alt: string; kind: "mac" | "phone" };
-
-/** priority: the hero's LCP image (preloaded, fetched first). eager: above the
- *  fold but not the LCP, so it loads now without competing with it. */
-function DeviceShot({
-  src,
-  alt,
-  kind,
-  priority = false,
-  eager = false,
-  sizes,
-}: Device & { priority?: boolean; eager?: boolean; sizes?: string }) {
-  const dims = kind === "mac" ? { width: 1800, height: 1630 } : { width: 900, height: 1778 };
-  return (
-    <Image
-      className={kind === "mac" ? s.mac : s.phone}
-      src={src}
-      alt={alt}
-      {...dims}
-      priority={priority}
-      fetchPriority={priority ? "high" : undefined}
-      loading={priority || eager ? "eager" : undefined}
-      sizes={sizes ?? (kind === "mac" ? "(min-width: 1024px) 640px, 92vw" : "(min-width: 1024px) 260px, 40vw")}
-    />
-  );
-}
-
-function Feature({
-  id,
-  eyebrow,
-  title,
-  body,
-  checks,
-  flip = false,
-  tinted = false,
-  visual,
-}: {
-  id?: string;
-  eyebrow: string;
-  title: React.ReactNode;
-  body: React.ReactNode;
-  checks: [string, React.ReactNode][];
-  flip?: boolean;
-  tinted?: boolean;
-  visual: React.ReactNode;
-}) {
-  return (
-    <section id={id} className={`${s.feat} ${flip ? s.flip : ""} ${tinted ? s.tinted : ""}`}>
-      <div className={s.featGrid}>
-        <div className={s.featText} data-reveal>
-          <p className={s.eyebrow}>{eyebrow}</p>
-          <h2 className={s.h2}>{title}</h2>
-          <p className={s.body}>{body}</p>
-          <ul className={s.checks}>
-            {checks.map(([b, rest]) => (
-              <li key={b}>
-                <span>
-                  <b>{b}</b> {rest}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className={s.featVisual} data-reveal>
-          {visual}
-        </div>
-      </div>
-    </section>
-  );
-}
 
 export function HomePage() {
   return (
-    <SiteShell home>
+    <SiteShell>
       <RevealOnScroll />
         {/* 1. Hero */}
         <section className={s.hero}>
