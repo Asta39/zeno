@@ -1,5 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
 import { RevealOnScroll, CountToZero } from "./site-motion";
 import { SITE_FAQS } from "./site-faqs";
 import { SiteShell, DEMO } from "./SiteShell";
@@ -134,9 +133,9 @@ export function HomePage() {
                 <b>Upendo Sacco paid the KSh&#8201;45,000 balance.</b> INV-0413 marked itself paid and the receipt went out.
               </p>
               <div className={s.nightCta}>
-                <Link className={s.btn} href={DEMO} prefetch={false}>
+                <a className={s.btn} href={DEMO}>
                   See it live
-                </Link>
+                </a>
                 <span>Watch it happen in a real company. No signup.</span>
               </div>
             </div>

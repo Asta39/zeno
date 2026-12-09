@@ -4,6 +4,9 @@ import { NavMenu } from "./NavMenu";
 import { siteFontVars } from "./site-fonts";
 import s from "./site.module.css";
 
+/** The demo entry is a route handler that signs the visitor in and
+ *  redirects, so link to it with a plain <a>: a client-side <Link>
+ *  navigation can drop the new session and leave the visitor stuck. */
 export const DEMO = "/demo";
 export const TRIAL = "/signup";
 
@@ -40,9 +43,9 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
             <Link href="/login" className={s.navLogin}>
               Log in
             </Link>
-            <Link className={`${s.btn} ${s.btnSm}`} href={DEMO} prefetch={false}>
+            <a className={`${s.btn} ${s.btnSm}`} href={DEMO}>
               See it live
-            </Link>
+            </a>
             <NavMenu links={[...sections, { href: "/login", label: "Log in" }]} />
           </div>
         </div>

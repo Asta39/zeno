@@ -18,9 +18,9 @@ export default function NotFound() {
           <Link className={s.btn} href="/">
             Go to the homepage
           </Link>
-          <Link className={s.tlink} href={DEMO} prefetch={false}>
+          <a className={s.tlink} href={DEMO}>
             See it live ›
-          </Link>
+          </a>
         </div>
       </section>
     </SiteShell>

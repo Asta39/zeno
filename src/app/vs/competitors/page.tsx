@@ -105,9 +105,9 @@ export default function ZenoVsOtherSystemsPage() {
         <div className={s.cmpCta}>
           <h2 className={s.h3}>See it with a real company&apos;s books.</h2>
           <div className={s.ctaRow}>
-            <Link className={s.btn} href={DEMO} prefetch={false}>
+            <a className={s.btn} href={DEMO}>
               See it live
-            </Link>
+            </a>
             <Link className={s.tlink} href={TRIAL}>
               Start 30-day free trial ›
             </Link>

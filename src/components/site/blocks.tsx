@@ -8,9 +8,9 @@ import s from "./site.module.css";
 export function Ctas({ night = false }: { night?: boolean }) {
   return (
     <div className={s.ctas}>
-      <Link className={s.btn} href={DEMO} prefetch={false}>
+      <a className={s.btn} href={DEMO}>
         See it live
-      </Link>
+      </a>
       <Link className={night ? `${s.tlink} ${s.tlinkNight}` : s.tlink} href={TRIAL}>
         Start 30-day free trial ›
       </Link>
