@@ -29,7 +29,7 @@
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.04);
 
   /* shadcn-style tokens — used only by components ported verbatim from
-     shadcn/21st.dev sources (e.g. src/components/ui/ai-chat-input.tsx) so
+     shadcn/21st.dev sources (e.g. the spectrumui blocks) so
      their bg-card/text-foreground/etc classes resolve. Additive only —
      the rest of the app keeps using the ink/accent tokens above. */
   --color-background: #ffffff;
