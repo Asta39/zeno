@@ -1,6 +1,5 @@
 import { db, org } from "@/db";
 import { sql } from "drizzle-orm";
-import { eq } from "drizzle-orm";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const BUCKET = "org-backups";
@@ -66,7 +65,8 @@ export type OrgBackup = {
  *  whitelist above (never user input), so building the query with sql.raw
  *  for the identifier is safe. */
 export async function buildOrgBackup(orgId: number): Promise<OrgBackup> {
-  const [orgRow] = await db.select().from(org).where(eq(org.id, orgId)).limit(1);
+  // Keyed by column name, like every other table in the snapshot (see org-row.ts).
+  const [orgRow] = (await db.execute(sql`select * from org where id = ${orgId}`)) as unknown as Record<string, unknown>[];
 
   const tables: Record<string, Record<string, unknown>[]> = {};
   const rowCounts: Record<string, number> = {};
