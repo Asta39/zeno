@@ -127,23 +127,17 @@ export function HomePage() {
           <div className={s.nightGrid}>
             <div className={s.nightText} data-reveal>
               <p className={s.when}>Two minutes later.</p>
-              <p className={`${s.was} ${s.num}`}>KSh&#8201;45,000</p>
               <h2 id="paid-heading" className={`${s.zero} ${s.num}`}>
                 <CountToZero />
               </h2>
-              <span className={`${s.pill} ${s.pillNight}`}>
-                <i aria-hidden />
-                Paid
-              </span>
-              <p className={s.meta}>INV-0413 · Upendo Sacco · balance due</p>
-              <p className={s.gold}>“Tomorrow” came early.</p>
-              <div className={s.fit}>
+              <p className={s.nightLine}>
+                <b>Upendo Sacco paid the KSh&#8201;45,000 balance.</b> INV-0413 marked itself paid and the receipt went out.
+              </p>
+              <div className={s.nightCta}>
                 <Link className={s.btn} href={DEMO} prefetch={false}>
                   See it live
                 </Link>
-                <span>
-                  <b>Watch it happen in a real company.</b> No signup, no phone needed.
-                </span>
+                <span>Watch it happen in a real company. No signup.</span>
               </div>
             </div>
             <div className={s.nightPhone} data-reveal>
@@ -207,7 +201,7 @@ export function HomePage() {
         />
 
         {/* 6. Proof */}
-        <section className={`${s.sec} ${s.secWhite}`}>
+        <section className={`${s.sec} ${s.secDark}`}>
           <div className={s.wrap}>
             <div className={s.head} data-reveal>
               <p className={s.eyebrow}>Luna Graphics · Nairobi</p>

@@ -10,11 +10,15 @@
   --g600: #515154;
   --g700: #3a3a3c;
   --g900: #1d1d1f;
-  /* Neon accent: a fill, never a text colour on light backgrounds (it reads
-     at about 1.1:1 on --g50). Text on it is --g900. */
-  --accent: #f4ff16;
-  --accent8: #e3ee00;
+  /* Chartreuse accent, deep enough to hold its own on white. A fill and an
+     underline colour, never body text. Text on it is --g900. */
+  --accent: #cfdc00;
+  --accent8: #bdc900;
+  --accent-edge: #8f9800;
   --on-accent: var(--g900);
+  --ink: #0c0c0d;
+  --ink2: #18181a;
+  --ink-line: #2c2c2e;
   --gold: #c1a576;
   --paid: #1e7b34;
   --paid-bg: #e8f5ec;
@@ -24,8 +28,8 @@
   --sh-sm: 0 1px 2px rgba(29, 29, 31, 0.06);
   --sh-frame: 0 1px 2px rgba(29, 29, 31, 0.05), 0 24px 60px -24px rgba(29, 29, 31, 0.22);
   --f-display: var(--font-display), ui-sans-serif, system-ui, sans-serif;
-  --f-sans: var(--font-site-sans), -apple-system, "Segoe UI", sans-serif;
-  --f-accent: var(--font-accent), Georgia, serif;
+  --f-sans: var(--f-display);
+  --f-accent: var(--f-display);
   --gutter: clamp(20px, 4vw, 48px);
 
   background: var(--g50);
@@ -74,10 +78,7 @@
   font-variant-numeric: tabular-nums;
 }
 .accent {
-  font-family: var(--f-accent);
-  font-style: italic;
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font: inherit;
 }
 .skip {
   position: absolute;
@@ -93,45 +94,76 @@
 }
 
 /* ---------- buttons & links ---------- */
-.btn {
+/* Matte buttons: flat fill, fine grain, a 1px edge and a soft inner bevel.
+   No gloss, no glow. */
+.btn,
+.tlink {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   height: 48px;
   padding: 0 24px;
   border-radius: 999px;
-  background: var(--accent);
-  color: var(--on-accent);
   font: 500 1.0625rem/1 var(--f-sans);
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 150ms ease;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 100ms ease;
+}
+.btn {
+  color: var(--on-accent);
+  background-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  border: 1px solid var(--accent-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -2px 0 rgba(0, 0, 0, 0.07), 0 1px 2px rgba(29, 29, 31, 0.12);
 }
 .btn:hover {
-  background: var(--accent8);
+  background-color: var(--accent8);
+}
+.btn:active,
+.tlink:active {
+  transform: translateY(1px);
+}
+.tlink {
+  color: var(--g900);
+  background: #fff;
+  border: 1px solid var(--g200);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.03), 0 1px 2px rgba(29, 29, 31, 0.06);
+}
+.tlink:hover {
+  border-color: var(--g400);
 }
 .btnSm {
   height: 40px;
   padding: 0 18px;
   font-size: 0.9375rem;
 }
-.tlink {
-  font: 500 1.0625rem/1 var(--f-sans);
-  color: var(--g900);
-  text-decoration: none;
-  white-space: nowrap;
-}
-.tlink:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.tlinkNight {
+/* secondary button on dark sections */
+.tlinkNight,
+.night .tlink,
+.final .tlink,
+.tinted .tlink,
+.secDark .tlink,
+.band .tlink {
   color: var(--g50);
+  background: transparent;
+  border-color: #3a3a3c;
+  box-shadow: none;
+}
+.tlinkNight:hover,
+.night .tlink:hover,
+.final .tlink:hover,
+.tinted .tlink:hover,
+.secDark .tlink:hover {
+  border-color: #636366;
 }
 .inline {
-  color: var(--g900);
-  text-decoration: none;
-  background: linear-gradient(transparent 60%, var(--accent) 60%);
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
   font-weight: 500;
   text-decoration: none;
 }
@@ -166,7 +198,7 @@
   align-items: center;
   gap: 16px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   border: 0.5px solid var(--g200);
@@ -309,9 +341,8 @@
 /* ---------- statement band ---------- */
 .band {
   margin-top: clamp(80px, 12vw, 160px);
-  background: #fff;
-  border-top: 0.5px solid var(--g200);
-  border-bottom: 0.5px solid var(--g200);
+  background: var(--ink);
+  color: var(--g50);
   padding: clamp(72px, 10vw, 128px) 0;
 }
 .bigNum {
@@ -322,7 +353,7 @@
 .bigNum small {
   font-size: 0.44em;
   letter-spacing: -0.03em;
-  color: var(--g400);
+  color: var(--g500);
   margin-right: 0.12em;
 }
 .bandLine {
@@ -333,7 +364,7 @@
   text-wrap: balance;
 }
 .bandLine span {
-  color: var(--g400);
+  color: var(--g500);
 }
 
 /* ---------- features ---------- */
@@ -342,7 +373,8 @@
   scroll-margin-top: 80px;
 }
 .tinted {
-  background: var(--g100);
+  background: var(--ink);
+  color: var(--g50);
   margin: 0 clamp(0px, 3vw, 48px);
   border-radius: clamp(0px, 2vw, 16px);
 }
@@ -368,13 +400,9 @@
   }
 }
 .eyebrow {
-  display: inline-block;
-  font: 500 0.875rem/1 var(--f-sans);
+  font: 500 0.9375rem/1.3 var(--f-sans);
   letter-spacing: 0.01em;
-  color: var(--on-accent);
-  background: var(--accent);
-  padding: 6px 12px;
-  border-radius: 999px;
+  color: var(--g500);
 }
 .h2 {
   font: 500 clamp(2rem, 1.5rem + 2.2vw, 3rem) / 1.1 var(--f-display);
@@ -423,6 +451,24 @@
 .featVisual {
   min-width: 0;
 }
+/* dark feature panel */
+.tinted .eyebrow,
+.secDark .eyebrow,
+.band .eyebrow {
+  color: var(--g400);
+}
+.tinted .body,
+.tinted .checks li {
+  color: var(--g400);
+}
+.tinted .checks li b {
+  color: #fff;
+}
+.tinted .checks li::before {
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 10.5l2.6 2.5L14 7.5' fill='none' stroke='%231d1d1f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center/20px no-repeat;
+}
 .pill {
   display: inline-flex;
   gap: 8px;
@@ -436,11 +482,6 @@
 .pillDue {
   background: var(--due-bg);
   color: var(--due);
-}
-.pillNight {
-  background: rgba(48, 209, 88, 0.14);
-  color: var(--paid-n);
-  margin-top: 32px;
 }
 
 /* single phone with a floating money tag */
@@ -527,13 +568,6 @@
   color: var(--g400);
   font-weight: 500;
 }
-.was {
-  font: 500 clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem) / 1 var(--f-display);
-  color: #636366;
-  text-decoration: line-through;
-  margin-top: 32px !important;
-  letter-spacing: -0.02em;
-}
 .zero {
   font: 500 clamp(5rem, 2.4rem + 11.5vw, 13.75rem) / 0.9 var(--f-display);
   letter-spacing: -0.05em;
@@ -542,31 +576,6 @@
 }
 .zeroNum {
   font-variant-numeric: tabular-nums;
-}
-.meta {
-  margin-top: 16px !important;
-  color: var(--g400);
-  font-size: 1.0625rem;
-}
-.gold {
-  font: 400 italic clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem) / 1.2 var(--f-accent);
-  color: var(--gold);
-  margin-top: 40px !important;
-}
-.fit {
-  margin-top: 48px;
-  padding-top: 24px;
-  border-top: 0.5px solid #2c2c2e;
-  display: flex;
-  gap: 16px 32px;
-  align-items: center;
-  flex-wrap: wrap;
-  color: #aeaeb2;
-  font-size: 1.0625rem;
-}
-.fit b {
-  color: #f5f5f7;
-  font-weight: 500;
 }
 .nightPhone {
   display: flex;
@@ -800,8 +809,8 @@
 .final {
   text-align: center;
   padding: clamp(96px, 13vw, 160px) 0;
-  background: #fff;
-  border-top: 0.5px solid var(--g200);
+  background: var(--ink);
+  color: var(--g50);
 }
 .finalH {
   font: 500 clamp(3rem, 1.8rem + 5vw, 6rem) / 0.95 var(--f-display);
@@ -811,7 +820,7 @@
   text-wrap: balance;
 }
 .finalP {
-  color: var(--g500);
+  color: var(--g400);
   font-size: clamp(1.125rem, 1rem + 0.6vw, 1.3125rem);
   margin: 24px 0 40px !important;
 }
@@ -1205,8 +1214,9 @@
 }
 .legal a {
   color: var(--g900);
-  text-decoration: none;
-  background: linear-gradient(transparent 60%, var(--accent) 60%);
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }
 .legalSwitch {
   display: flex;
@@ -1480,4 +1490,51 @@
 }
 .reqRow > * {
   flex: 1;
+}
+
+/* ---------- dark section ---------- */
+.secDark {
+  background: var(--ink);
+  color: var(--g50);
+}
+.secDark .headSub,
+.secDark .d,
+.secDark .storyP,
+.secDark .who {
+  color: var(--g400);
+}
+.secDark .v small {
+  color: var(--g500);
+}
+.secDark .b {
+  background: var(--ink2);
+  border-color: var(--ink-line);
+}
+.secDark .gray,
+.secDark .dark {
+  background: #222225;
+  border-color: var(--ink-line);
+}
+
+/* ---------- night (KSh 0) ---------- */
+.nightLine {
+  margin-top: 24px !important;
+  max-width: 30ch;
+  font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.625rem);
+  line-height: 1.35;
+  color: var(--g400);
+  text-wrap: balance;
+}
+.nightLine b {
+  color: var(--g50);
+  font-weight: 500;
+}
+.nightCta {
+  margin-top: 40px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+  color: var(--g400);
+  font-size: 1rem;
 }
