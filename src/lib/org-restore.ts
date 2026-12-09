@@ -1,6 +1,7 @@
 import { db } from "@/db";
 import { sql } from "drizzle-orm";
 import { ORG_SCOPED_TABLES, ORG_CHILD_TABLES, RESTORE_KEEP_CURRENT, type OrgBackup } from "./org-backup";
+import { ORG_ROW_KEEP, orgRowByColumn } from "./org-row";
 
 /**
  * In-place restore of one org from one of its backup snapshots.
@@ -20,8 +21,6 @@ type Row = Record<string, unknown>;
 const CHILD = ORG_CHILD_TABLES as Record<string, { parent: string; fk: string }>;
 const ALL_TABLES: string[] = [...ORG_SCOPED_TABLES, ...Object.keys(CHILD)];
 const CHUNK = 2000;
-/** Owner link and id stay as they are now — the restore is about the org's data, not who owns it. */
-const ORG_ROW_KEEP = new Set(["id", "user_id"]);
 
 const ident = (name: string) => sql.raw(`"${name.replace(/"/g, '""')}"`);
 
@@ -164,12 +163,13 @@ export async function restoreOrgFromBackup(orgId: number, backup: OrgBackup): Pr
 
     // The org's own settings row (name, PIN, numbering, branding…).
     if (backup.org) {
+      const orgRow = orgRowByColumn(backup.org);
       const live = columns.get("org") ?? new Set<string>();
-      const cols = Object.keys(backup.org).filter((c) => live.has(c) && !ORG_ROW_KEEP.has(c));
+      const cols = Object.keys(orgRow).filter((c) => live.has(c) && !ORG_ROW_KEEP.has(c));
       if (cols.length) {
         const colList = sql.join(cols.map(ident), sql`, `);
         await tx.execute(
-          sql`update "org" set (${colList}) = (select ${colList} from json_populate_record(null::"org", ${JSON.stringify(backup.org)}::json)) where id = ${orgId}`
+          sql`update "org" set (${colList}) = (select ${colList} from json_populate_record(null::"org", ${JSON.stringify(orgRow)}::json)) where id = ${orgId}`
         );
       }
     }

@@ -42,7 +42,7 @@ Rules come from DESIGN.md "Demo guest rules" (Phase 7). This doc is the engineer
 **Decided (Ian):** a fresh print-shop company built by script. Evoq Techs is not cloned, so no real Evoq data can leak.
 
 It contains:
-- **Brand:** company **"Kamau Print & Brand"** (fictional; matches the phone mock; Ian to confirm the name), brand colour #0F766E, Kenyan address, placeholder KRA PIN marked demo.
+- **Brand:** company **"Kamau Print & Brand"** (fictional; matches the phone mock; name confirmed by Ian), brand colour #0F766E, Kenyan address, placeholder KRA PIN marked demo.
 - **The story job:** customer **Upendo Sacco**.
   - Day one: a quote for 500 calendars, KSh 90,000 incl. VAT.
   - Next day: invoice **INV-0412** with the KSh 45,000 deposit paid, balance due three days later.
