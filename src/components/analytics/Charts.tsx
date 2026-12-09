@@ -131,7 +131,7 @@ const MONTHISH = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|w(ee)?k|q[1-
  *  a line with an average guide instead, so the trend is the message. */
 export function CategoryBarChart({
   data,
-  color = "var(--color-brand, #0f766e)",
+  color = "var(--color-brand, #cfdc00)",
   height = 200,
   money = true,
   unit = "",
@@ -202,7 +202,7 @@ export function StackedBarChart({
   );
 }
 
-const DONUT_COLORS = ["var(--color-brand, #0f766e)", "#5eead4", "#99f6e4", "#a7f3d0", "#fde68a", "#fca5a5", "#d2d2d7", "#86868b"];
+const DONUT_COLORS = ["var(--color-brand, #cfdc00)", "#8f9800", "#e4ec66", "#f0f4b3", "#fde68a", "#fca5a5", "#d2d2d7", "#86868b"];
 
 /** Breakdown donut with centered total (expense categories). */
 export function BreakdownDonut({ data }: { data: { name: string; amountCents: number }[] }) {

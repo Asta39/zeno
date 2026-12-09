@@ -140,7 +140,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </Suspense>
         )}
       </BannerStack>
-      <PersistentSidebarProvider storageKey="zeno-sidebar-app" className="min-h-screen" style={access.orgRow.brandColor ? { "--color-brand": access.orgRow.brandColor } as React.CSSProperties : undefined}>
+      <PersistentSidebarProvider storageKey="zeno-sidebar-app" className="min-h-screen">
         <InstallPrompt />
         <Sidebar
           orgName={access.orgRow.name}
@@ -169,7 +169,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full transition-colors ${
                   ents.status === "trial"
                     ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
-                    : "bg-[var(--color-brand)]/10 text-[var(--color-brand)] hover:bg-[var(--color-brand)]/20"
+                    : "bg-[var(--color-accent-100)] text-[var(--color-accent-700)] hover:bg-[var(--color-accent-200)]"
                 }`}
               >
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={ents.status === "trial" ? "M12 8v4m0 4h.01M10.29 3.86l-7.12 12.3A2 2 0 004.88 19h14.24a2 2 0 001.71-2.84l-7.12-12.3a2 2 0 00-3.42 0z" : "M5 13l4 4L19 7"} /></svg>
@@ -199,7 +199,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </BlurProvider>
       </PersistentSidebarProvider>
       <StaleBuildBanner />
-      {!demoGuest && <AiAssistantPill initialBriefCount={brief?.count ?? 0} brandColor={access.orgRow.brandColor} />}
+      {!demoGuest && <AiAssistantPill initialBriefCount={brief?.count ?? 0} />}
     </>
   );
 }

@@ -1,12 +1,11 @@
-import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
 import type { Metadata } from "next";
-import { getUser } from "@/lib/supabase/server";
 import { PRICING_PACKAGES } from "@/lib/pricing-packages";
 import { HomePage } from "@/components/site/HomePage";
 import { SITE_FAQS } from "@/components/site/site-faqs";
 
-export const dynamic = "force-dynamic";
+// Static: the middleware does the redirects (signed in → /home, returning
+// visitor → /login), so the page itself never reads cookies or the session.
+export const dynamic = "force-static";
 
 // Was inheriting the root layout's generic "Zeno" title/description
 // verbatim — this is the one page that most needs its own, since it's the
@@ -67,15 +66,7 @@ const faqJsonLd = {
   })),
 };
 
-export default async function LandingPage() {
-  const user = await getUser();
-  if (user) redirect("/home");
-
-  // Returning visitor (has signed in/up on this device before) but no active
-  // session right now — skip the marketing pitch and go straight to login.
-  const cookieStore = await cookies();
-  if (cookieStore.get("zeno_returning")) redirect("/login");
-
+export default function LandingPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareApplicationJsonLd) }} />

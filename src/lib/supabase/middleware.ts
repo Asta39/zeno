@@ -7,7 +7,7 @@ const PUBLIC_PATHS = [
   // Legal pages — must be readable by anyone (Kenya DPA transparency)
   "/privacy", "/terms",
   // Public comparison/landing pages — same marketing surface as "/"
-  "/vs",
+  "/vs", "/features/", "/pricing",
   // PWA assets must be reachable without auth
   "/manifest.webmanifest", "/app-icon", "/sw.js",
   // Link-preview image for the homepage share card — same problem as
@@ -99,6 +99,15 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/demo/exit";
     url.search = `?to=${encodeURIComponent(pathname)}`;
+    return NextResponse.redirect(url);
+  }
+
+  // Returning visitor (signed in or up on this device before) whose session
+  // has ended: skip the marketing page and go straight to login. Used to live
+  // in the homepage itself, which made the page dynamic.
+  if (!user && pathname === "/" && request.cookies.get("zeno_returning")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 

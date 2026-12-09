@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Put <title>/<meta description> in <head> for every visitor, not streamed
+  // into <body> after first paint. Lighthouse and some link unfurlers only
+  // read <head>, and Lighthouse scored the homepage as "no meta description".
+  htmlLimitedBots: /.*/,
   serverExternalPackages: ["postgres", "pdfjs-dist"],
   async redirects() {
     return [

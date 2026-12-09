@@ -69,7 +69,7 @@ export function DemoTour({
               Tour
             </button>
           )}
-          <a href="/demo/exit?to=/signup" className="font-medium text-[#5EEAD4] underline-offset-2 hover:underline">
+          <a href="/demo/exit?to=/signup" className="font-medium text-[#cfdc00] underline-offset-2 hover:underline">
             Start free trial &rsaquo;
           </a>
           <a href="/demo/exit?to=/" className="text-white/70 underline-offset-2 hover:underline">
@@ -90,7 +90,7 @@ export function DemoTour({
                 {STEPS.map((s) => (
                   <span
                     key={s.n}
-                    className={`h-1 w-8 rounded-full ${s.n <= current.n ? "bg-[#0F766E]" : "bg-[#D2D2D7]"}`}
+                    className={`h-1 w-8 rounded-full ${s.n <= current.n ? "bg-[var(--color-accent-500)]" : "bg-[#D2D2D7]"}`}
                   />
                 ))}
                 <span className="ml-1">Step {current.n} of 4</span>
@@ -112,7 +112,7 @@ export function DemoTour({
               <button
                 type="button"
                 onClick={() => goTo(current.n + 1)}
-                className="h-11 rounded-full bg-[#0F766E] px-6 text-[15px] font-medium text-white hover:bg-[#115E59]"
+                className="h-11 rounded-full bg-[var(--color-accent-500)] px-6 text-[15px] font-medium text-white hover:bg-[var(--color-accent-600)]"
               >
                 Next &rsaquo;
               </button>
@@ -124,7 +124,7 @@ export function DemoTour({
               <>
                 <a
                   href="/demo/exit?to=/signup"
-                  className="inline-flex h-11 items-center rounded-full bg-[#0F766E] px-6 text-[15px] font-medium text-white hover:bg-[#115E59]"
+                  className="inline-flex h-11 items-center rounded-full bg-[var(--color-accent-500)] px-6 text-[15px] font-medium text-white hover:bg-[var(--color-accent-600)]"
                 >
                   Start your 30-day free trial
                 </a>

@@ -97,8 +97,8 @@ export function InstallPrompt() {
         {!iosHint && (
           <button
             onClick={install}
-            className="shrink-0 rounded-lg text-white text-[12.5px] font-medium px-3 py-1.5"
-            style={{ background: "var(--color-brand, #0f766e)" }}
+            className="shrink-0 rounded-lg text-[#1d1d1f] shadow-[inset_0_0_0_1px_#8f9800] text-[12.5px] font-medium px-3 py-1.5"
+            style={{ background: "var(--color-brand, #cfdc00)" }}
           >
             Install
           </button>

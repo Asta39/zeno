@@ -1,128 +1,14 @@
 import Image from "next/image";
-import Link from "next/link";
-import { Outfit, Geist, Instrument_Serif } from "next/font/google";
 import { RevealOnScroll, CountToZero } from "./site-motion";
 import { SITE_FAQS } from "./site-faqs";
+import { SiteShell, DEMO } from "./SiteShell";
+import { Ctas, DeviceShot, Feature } from "./blocks";
 import s from "./site.module.css";
-
-const display = Outfit({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-display" });
-const sans = Geist({ subsets: ["latin"], variable: "--font-site-sans" });
-const accent = Instrument_Serif({
-  subsets: ["latin"],
-  style: "italic",
-  weight: "400",
-  variable: "--font-accent",
-  preload: false,
-});
-
-const DEMO = "/demo";
-const TRIAL = "/signup";
-
-function Ctas({ night = false }: { night?: boolean }) {
-  return (
-    <div className={s.ctas}>
-      <Link className={s.btn} href={DEMO} prefetch={false}>
-        See it live
-      </Link>
-      <Link className={night ? `${s.tlink} ${s.tlinkNight}` : s.tlink} href={TRIAL}>
-        Start 30-day free trial ›
-      </Link>
-    </div>
-  );
-}
-
-type Device = { src: string; alt: string; kind: "mac" | "phone" };
-
-function DeviceShot({ src, alt, kind, priority = false, sizes }: Device & { priority?: boolean; sizes?: string }) {
-  const dims = kind === "mac" ? { width: 1800, height: 1630 } : { width: 900, height: 1778 };
-  return (
-    <Image
-      className={kind === "mac" ? s.mac : s.phone}
-      src={src}
-      alt={alt}
-      {...dims}
-      priority={priority}
-      sizes={sizes ?? (kind === "mac" ? "(min-width: 1024px) 640px, 92vw" : "(min-width: 1024px) 260px, 40vw")}
-    />
-  );
-}
-
-function Feature({
-  id,
-  eyebrow,
-  title,
-  body,
-  checks,
-  flip = false,
-  tinted = false,
-  visual,
-}: {
-  id?: string;
-  eyebrow: string;
-  title: React.ReactNode;
-  body: React.ReactNode;
-  checks: [string, React.ReactNode][];
-  flip?: boolean;
-  tinted?: boolean;
-  visual: React.ReactNode;
-}) {
-  return (
-    <section id={id} className={`${s.feat} ${flip ? s.flip : ""} ${tinted ? s.tinted : ""}`}>
-      <div className={s.featGrid}>
-        <div className={s.featText} data-reveal>
-          <p className={s.eyebrow}>{eyebrow}</p>
-          <h2 className={s.h2}>{title}</h2>
-          <p className={s.body}>{body}</p>
-          <ul className={s.checks}>
-            {checks.map(([b, rest]) => (
-              <li key={b}>
-                <span>
-                  <b>{b}</b> {rest}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className={s.featVisual} data-reveal>
-          {visual}
-        </div>
-      </div>
-    </section>
-  );
-}
 
 export function HomePage() {
   return (
-    <div className={`${s.site} ${display.variable} ${sans.variable} ${accent.variable}`}>
+    <SiteShell>
       <RevealOnScroll />
-      <a className={s.skip} href="#main">
-        Skip to content
-      </a>
-
-      <header className={s.nav}>
-        <div className={s.navInner}>
-          <Link href="/" className={s.logo} aria-label="Zeno home">
-            <Image src="/images/brand/zeno-icon.png" alt="" width={28} height={28} />
-            Zeno
-          </Link>
-          <nav className={s.navLinks} aria-label="Main">
-            <a href="#accounting">Accounting</a>
-            <a href="#crm">CRM</a>
-            <a href="#payroll">Payroll</a>
-            <a href="#pricing">Pricing</a>
-          </nav>
-          <div className={s.navRight}>
-            <Link href="/login" className={s.navLogin}>
-              Log in
-            </Link>
-            <Link className={`${s.btn} ${s.btnSm}`} href={DEMO} prefetch={false}>
-              See it live
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      <main id="main">
         {/* 1. Hero */}
         <section className={s.hero}>
           <div className={s.wrap}>
@@ -156,7 +42,7 @@ export function HomePage() {
                 kind="phone"
                 src="/site/iphone-paid.webp"
                 alt="Invoice INV-0413 on an iPhone, marked Paid with a balance due of KSh 0"
-                priority
+                eager
                 sizes="(min-width: 1180px) 260px, 26vw"
               />
             </div>
@@ -240,23 +126,17 @@ export function HomePage() {
           <div className={s.nightGrid}>
             <div className={s.nightText} data-reveal>
               <p className={s.when}>Two minutes later.</p>
-              <p className={`${s.was} ${s.num}`}>KSh&#8201;45,000</p>
               <h2 id="paid-heading" className={`${s.zero} ${s.num}`}>
                 <CountToZero />
               </h2>
-              <span className={`${s.pill} ${s.pillNight}`}>
-                <i aria-hidden />
-                Paid
-              </span>
-              <p className={s.meta}>INV-0413 · Upendo Sacco · balance due</p>
-              <p className={s.gold}>“Tomorrow” came early.</p>
-              <div className={s.fit}>
-                <Link className={s.btn} href={DEMO} prefetch={false}>
+              <p className={s.nightLine}>
+                <b>Upendo Sacco paid the KSh&#8201;45,000 balance.</b> INV-0413 marked itself paid and the receipt went out.
+              </p>
+              <div className={s.nightCta}>
+                <a className={s.btn} href={DEMO}>
                   See it live
-                </Link>
-                <span>
-                  <b>Watch it happen in a real company.</b> No signup, no phone needed.
-                </span>
+                </a>
+                <span>Watch it happen in a real company. No signup.</span>
               </div>
             </div>
             <div className={s.nightPhone} data-reveal>
@@ -320,7 +200,7 @@ export function HomePage() {
         />
 
         {/* 6. Proof */}
-        <section className={`${s.sec} ${s.secWhite}`}>
+        <section className={`${s.sec} ${s.secDark}`}>
           <div className={s.wrap}>
             <div className={s.head} data-reveal>
               <p className={s.eyebrow}>Luna Graphics · Nairobi</p>
@@ -400,14 +280,19 @@ export function HomePage() {
               <h2 className={s.h2}>Three steps. The first one takes a minute.</h2>
             </div>
             <ol className={s.steps}>
-              {[
-                "See it live in a real company.",
-                "Start your 30-day trial. No card.",
-                "Send your first invoice with an M-Pesa prompt.",
-              ].map((t, i) => (
+              {(
+                [
+                  ["See it live in a real company.", "Open a working print shop’s books. No signup, nothing to install."],
+                  ["Start your 30-day trial.", "Every module, free for 30 days. No card."],
+                  ["Send your first invoice.", "Add the M-Pesa prompt and your customer pays from their phone."],
+                ] as const
+              ).map(([t, d], i) => (
                 <li key={t} className={s.step} data-reveal>
-                  <span className={s.stepK}>{i + 1}</span>
-                  <span className={s.stepT}>{t}</span>
+                  <span className={`${s.stepK} ${s.num}`} aria-hidden>
+                    {i + 1}
+                  </span>
+                  <h3 className={s.stepT}>{t}</h3>
+                  <p className={s.stepD}>{d}</p>
                 </li>
               ))}
             </ol>
@@ -450,46 +335,6 @@ export function HomePage() {
             <Ctas />
           </div>
         </section>
-      </main>
-
-      <footer className={s.footer}>
-        <div className={s.footInner}>
-          <div className={s.footBrand}>
-            <Link href="/" className={s.logo}>
-              <Image src="/images/brand/zeno-icon.png" alt="" width={28} height={28} />
-              Zeno
-            </Link>
-            <p>M-Pesa-first accounting, CRM and payroll for Kenyan businesses.</p>
-            <p>
-              Not sure yet?{" "}
-              <a className={s.inline} href="https://wa.me/254115706542?text=Hi%2C%20I%27d%20like%20a%2010-minute%20Zeno%20walkthrough">
-                Get a 10-minute walkthrough on WhatsApp ›
-              </a>
-            </p>
-          </div>
-          <div className={s.footCols}>
-            <div>
-              <p className={s.footHead}>Product</p>
-              <a href="#accounting">Accounting</a>
-              <a href="#crm">CRM</a>
-              <a href="#payroll">Payroll</a>
-              <a href="#pricing">Pricing</a>
-            </div>
-            <div>
-              <p className={s.footHead}>Compare</p>
-              <Link href="/vs/competitors">Why not QuickBooks or Zoho?</Link>
-            </div>
-            <div>
-              <p className={s.footHead}>Company</p>
-              <Link href="/privacy">Privacy</Link>
-              <Link href="/terms">Terms</Link>
-              <Link href="/login">Log in</Link>
-              <a href="mailto:hello@zenobooks.co.ke">hello@zenobooks.co.ke</a>
-            </div>
-          </div>
-        </div>
-        <p className={s.copy}>© {new Date().getFullYear()} Zeno</p>
-      </footer>
-    </div>
+    </SiteShell>
   );
 }

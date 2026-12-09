@@ -284,7 +284,7 @@ export default async function Dashboard({
                 emptyLabel="No contacts assigned to you yet."
                 segments={[
                   { key: "due", label: "Follow-up due", value: followUpsDue, color: "#dc2626" },
-                  { key: "ok", label: "Up to date", value: followUpsUpToDate, color: "#0f766e" },
+                  { key: "ok", label: "Up to date", value: followUpsUpToDate, color: "#cfdc00" },
                 ]}
               />
             </div>
