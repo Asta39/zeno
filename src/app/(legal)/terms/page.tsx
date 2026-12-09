@@ -118,7 +118,7 @@ export default function TermsPage() {
       </p>
 
       <p>
-        Questions: <a href="mailto:support@zeno.com">support@zeno.com</a>
+        Questions: <a href="mailto:hello@zenobooks.co.ke">hello@zenobooks.co.ke</a>
       </p>
     </>
   );

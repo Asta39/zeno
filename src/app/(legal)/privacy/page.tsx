@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         For the customer and supplier records a business keeps inside Zeno (names, phone
         numbers, invoices, payments), that business is the data controller and we act as its{" "}
         <strong>data processor</strong>. Contact for all data matters:{" "}
-        <a href="mailto:privacy@zeno.com">privacy@zeno.com</a>.
+        <a href="mailto:privacy@zenobooks.co.ke">privacy@zenobooks.co.ke</a>.
       </p>
 
       <h2>2. What we collect</h2>
@@ -93,7 +93,7 @@ export default function PrivacyPage() {
         <li>receive your data in a portable format.</li>
       </ul>
       <p>
-        Write to <a href="mailto:privacy@zeno.com">privacy@zeno.com</a>. We respond within a
+        Write to <a href="mailto:privacy@zenobooks.co.ke">privacy@zenobooks.co.ke</a>. We respond within a
         reasonable time and at no cost, as the Act requires. If unsatisfied, you may complain to
         the <strong>Office of the Data Protection Commissioner (ODPC)</strong> —{" "}
         <a href="https://www.odpc.go.ke" target="_blank" rel="noopener noreferrer">www.odpc.go.ke</a>.
