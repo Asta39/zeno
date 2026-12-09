@@ -34,7 +34,7 @@ export default function Error({
           This is a shared demo company, so deleting, settings, payouts and a few other actions are off. Start your free trial to do this in your own company.
         </p>
         <div className="flex items-center gap-3 mt-5">
-          <a href="/demo/exit?to=/signup" className="px-4 py-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] text-white text-sm font-medium">
+          <a href="/demo/exit?to=/signup" className="px-4 py-2 rounded-full bg-[var(--color-accent-500)] hover:bg-[var(--color-accent-600)] text-white text-sm font-medium">
             Start free trial
           </a>
           <button onClick={() => reset()} className="px-4 py-2 rounded-full border border-[var(--color-ink-200)] text-sm font-medium">

@@ -40,7 +40,7 @@ export function ErrorScreen({
         <code className="mt-3 rounded-md bg-[var(--color-ink-100,#f3f4f6)] px-2 py-1 text-[12px] text-[var(--color-ink-600,#4b5563)] select-all">Ref: {error.digest}</code>
       )}
       <div className="mt-6 flex items-center gap-3">
-        <button onClick={() => reset()} className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[13px] font-medium transition-colors">
+        <button onClick={() => reset()} className="px-4 py-2 rounded-lg bg-[var(--color-accent-500)] hover:bg-[var(--color-accent-600)] text-white text-[13px] font-medium transition-colors">
           Try again
         </button>
         <button onClick={() => window.location.reload()} className="px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 text-gray-700 text-[13px] font-medium transition-colors">

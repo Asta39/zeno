@@ -10,7 +10,7 @@ export default function AppNotFound() {
       <p className="text-[13px] text-[var(--color-ink-500,#6b7280)] max-w-sm mt-1">
         It may have been deleted, or the link is out of date.
       </p>
-      <Link href="/home" className="mt-6 px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[13px] font-medium transition-colors">
+      <Link href="/home" className="mt-6 px-4 py-2 rounded-lg bg-[var(--color-accent-500)] hover:bg-[var(--color-accent-600)] text-white text-[13px] font-medium transition-colors">
         Back to Home
       </Link>
     </div>

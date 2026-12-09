@@ -104,7 +104,7 @@ export default async function AnalyticsPage() {
     ])
   );
 
-  const brand = "var(--color-brand, #0f766e)";
+  const brand = "var(--color-brand, #cfdc00)";
 
   return (
     <>

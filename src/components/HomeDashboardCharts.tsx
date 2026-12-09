@@ -18,7 +18,7 @@ const tooltipStyle = {
 };
 
 const STATUS_COLORS: Record<string, string> = {
-  paid: "#0f766e",
+  paid: "#cfdc00",
   open: "#2563eb",
   partial: "#d97706",
   overdue: "#dc2626",

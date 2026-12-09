@@ -48,12 +48,17 @@
 
 @layer base {
   * {
-    /* Accent: deep Kenya-forest teal-blue — calm, not corporate blue */
-    --color-accent-50: color-mix(in srgb, var(--color-brand, #0f766e) 10%, white);
-    --color-accent-100: color-mix(in srgb, var(--color-brand, #0f766e) 20%, white);
-    --color-accent-500: var(--color-brand, #0f766e);
-    --color-accent-600: color-mix(in srgb, var(--color-brand, #0f766e) 85%, black);
-    --color-accent-700: color-mix(in srgb, var(--color-brand, #0f766e) 70%, black);
+    /* Accent: Zeno chartreuse. 500 is a fill (dark text on it), 600 the
+       hover fill, 700 the readable olive used for accent text. */
+    --color-accent-50: color-mix(in srgb, var(--color-brand, #cfdc00) 10%, white);
+    --color-accent-100: color-mix(in srgb, var(--color-brand, #cfdc00) 24%, white);
+    --color-accent-200: color-mix(in srgb, var(--color-brand, #cfdc00) 40%, white);
+    --color-accent-300: color-mix(in srgb, var(--color-brand, #cfdc00) 60%, white);
+    --color-accent-500: var(--color-brand, #cfdc00);
+    --color-accent-600: color-mix(in srgb, var(--color-brand, #cfdc00) 91%, black);
+    --color-accent-700: color-mix(in srgb, var(--color-brand, #cfdc00) 46%, black);
+    --color-accent-edge: color-mix(in srgb, var(--color-brand, #cfdc00) 69%, black);
+    --color-on-accent: #1d1d1f;
   }
 }
 
@@ -94,7 +99,9 @@ html {
 
 .btn-primary {
   background-color: var(--color-accent-500);
-  color: white;
+  color: var(--color-on-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent-edge), inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.07), 0 1px 2px rgba(29, 29, 31, 0.12);
   border-radius: 6px;
   font-weight: 500;
   transition: all 0.2s;
@@ -159,4 +166,40 @@ html {
 @media print {
   .no-print { display: none !important; }
   html, body { background: #fefefe; }
+}
+
+/* ---------- Chartreuse accent: keep it readable ----------
+   The accent is a light fill, so anything that used white text on it gets
+   near-black text, accent-coloured text becomes the darker olive, and
+   filled buttons get the matte edge used on the website. Unlayered, so it
+   wins over the Tailwind utilities it adjusts. */
+.bg-\[var\(--color-accent-500\)\],
+.bg-\[var\(--color-accent-600\)\],
+.hover\:bg-\[var\(--color-accent-600\)\]:hover {
+  color: var(--color-on-accent);
+}
+.bg-\[var\(--color-accent-500\)\] .text-white,
+.bg-\[var\(--color-accent-500\)\].text-white,
+.bg-\[var\(--color-accent-600\)\].text-white,
+.bg-\[var\(--color-accent-500\)\] .text-white\/80,
+.bg-\[var\(--color-accent-500\)\] .text-white\/70 {
+  color: var(--color-on-accent);
+}
+:is(a, button, label, [role="button"]).bg-\[var\(--color-accent-500\)\],
+:is(a, button, label, [role="button"]).bg-\[var\(--color-accent-600\)\] {
+  box-shadow: inset 0 0 0 1px var(--color-accent-edge), inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.07), 0 1px 2px rgba(29, 29, 31, 0.12);
+}
+.text-\[var\(--color-accent-500\)\],
+.text-\[var\(--color-accent-600\)\],
+.hover\:text-\[var\(--color-accent-600\)\]:hover {
+  color: var(--color-accent-700);
+}
+.focus\:border-\[var\(--color-accent-500\)\]:focus,
+.hover\:border-\[var\(--color-accent-500\)\]:hover,
+.border-\[var\(--color-accent-500\)\] {
+  border-color: var(--color-accent-edge);
+}
+.focus\:ring-\[var\(--color-accent-100\)\]:focus {
+  --tw-ring-color: var(--color-accent-200);
 }
