@@ -33,6 +33,7 @@ export default function PayrollPage() {
 
       <AlsoGrid
         title="In every payroll run"
+        note="Worked out for each person, every month."
         items={[
           ["PAYE", "Tax bands and personal relief, worked out per person."],
           ["NSSF, SHIF and AHL", "Tier I and II, SHIF and the Housing Levy, on every payslip."],
@@ -55,6 +56,7 @@ export default function PayrollPage() {
 
       <AlsoGrid
         title="Also in Payroll"
+        note="All included with Payroll."
         items={[
           ["Salary advances", "Give an advance and recover it from the next payslip."],
           ["Staff loans", "Repaid in instalments, straight from payroll."],

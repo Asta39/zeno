@@ -83,6 +83,7 @@ export default function AccountingPage() {
       />
 
       <AlsoGrid
+        note="All included with Accounting."
         title="Also in Accounting"
         items={[
           ["Profit & Loss, Balance Sheet, Cash Flow", "Run any period, any location. Export to CSV or PDF."],

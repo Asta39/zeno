@@ -1289,28 +1289,60 @@
   max-width: 1000px;
   margin: clamp(48px, 7vw, 80px) auto 0;
 }
+.alsoHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.alsoHead .h2 {
+  margin-top: 0 !important;
+}
+.alsoHead p {
+  color: var(--g500);
+  font-size: 1.0625rem;
+}
 .also {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: 1fr;
+  column-gap: 64px;
+  margin-top: clamp(32px, 5vw, 56px) !important;
+  border-bottom: 0.5px solid var(--g200);
+}
+@media (min-width: 760px) {
+  .also {
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 0;
+  }
+}
+.alsoRow {
+  display: grid;
+  grid-template-columns: 44px 1fr;
   gap: 16px;
-  margin-top: clamp(40px, 6vw, 64px) !important;
+  padding: 24px 0;
+  border-top: 0.5px solid var(--g200);
 }
-.alsoCard {
-  background: var(--g50);
-  border: 0.5px solid var(--g200);
-  border-radius: 24px;
-  padding: 24px;
+@media (min-width: 760px) {
+  .alsoRow:nth-last-child(-n + 2) {
+    border-bottom: 0.5px solid var(--g200);
+  }
 }
-.alsoCard h3 {
-  font: 500 1.1875rem/1.3 var(--f-display);
+.alsoNum {
+  font: 500 0.9375rem/1.6 var(--f-display);
+  color: var(--g400);
+}
+.alsoRow h3 {
+  font: 500 clamp(1.1875rem, 1.1rem + 0.4vw, 1.375rem) / 1.3 var(--f-display);
   letter-spacing: -0.01em;
   color: var(--g900);
 }
-.alsoCard p {
-  margin-top: 8px !important;
+.alsoRow p {
+  margin-top: 6px !important;
   color: var(--g500);
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: 1.5;
+  max-width: 44ch;
 }
 
 /* ---------- pricing ---------- */

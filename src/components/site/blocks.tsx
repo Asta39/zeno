@@ -117,22 +117,28 @@ export function PageHero({
   );
 }
 
-/** "Also in …": short cards for the smaller features. */
-export function AlsoGrid({ title, items }: { title: string; items: [string, string][] }) {
+/** "Also in …": a numbered index of the smaller features. */
+export function AlsoGrid({ title, note, items }: { title: string; note?: string; items: [string, string][] }) {
   return (
     <section className={`${s.sec} ${s.secWhite}`}>
       <div className={s.wrap}>
-        <div className={s.head} data-reveal>
+        <div className={s.alsoHead} data-reveal>
           <h2 className={s.h2}>{title}</h2>
+          {note && <p>{note}</p>}
         </div>
-        <ul className={s.also}>
-          {items.map(([t, d]) => (
-            <li key={t} className={s.alsoCard} data-reveal>
-              <h3>{t}</h3>
-              <p>{d}</p>
+        <ol className={s.also}>
+          {items.map(([t, d], i) => (
+            <li key={t} className={s.alsoRow} data-reveal>
+              <span className={`${s.alsoNum} ${s.num}`} aria-hidden>
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <div>
+                <h3>{t}</h3>
+                <p>{d}</p>
+              </div>
             </li>
           ))}
-        </ul>
+        </ol>
       </div>
     </section>
   );

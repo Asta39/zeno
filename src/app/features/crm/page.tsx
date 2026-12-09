@@ -65,6 +65,7 @@ export default function CrmPage() {
       />
 
       <AlsoGrid
+        note="All included with CRM."
         title="Also in CRM"
         items={[
           ["Deals", "Track each opportunity from lead to quote to won, then invoice it from the accepted quote."],
