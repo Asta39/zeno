@@ -34,7 +34,16 @@ function Ctas({ night = false }: { night?: boolean }) {
 
 type Device = { src: string; alt: string; kind: "mac" | "phone" };
 
-function DeviceShot({ src, alt, kind, priority = false, sizes }: Device & { priority?: boolean; sizes?: string }) {
+/** priority: the hero's LCP image (preloaded, fetched first). eager: above the
+ *  fold but not the LCP, so it loads now without competing with it. */
+function DeviceShot({
+  src,
+  alt,
+  kind,
+  priority = false,
+  eager = false,
+  sizes,
+}: Device & { priority?: boolean; eager?: boolean; sizes?: string }) {
   const dims = kind === "mac" ? { width: 1800, height: 1630 } : { width: 900, height: 1778 };
   return (
     <Image
@@ -43,6 +52,8 @@ function DeviceShot({ src, alt, kind, priority = false, sizes }: Device & { prio
       alt={alt}
       {...dims}
       priority={priority}
+      fetchPriority={priority ? "high" : undefined}
+      loading={priority || eager ? "eager" : undefined}
       sizes={sizes ?? (kind === "mac" ? "(min-width: 1024px) 640px, 92vw" : "(min-width: 1024px) 260px, 40vw")}
     />
   );
@@ -103,7 +114,7 @@ export function HomePage() {
       <header className={s.nav}>
         <div className={s.navInner}>
           <Link href="/" className={s.logo} aria-label="Zeno home">
-            <Image src="/site/zeno-mark.png" alt="" width={26} height={24} priority />
+            <Image src="/site/zeno-mark.png" alt="" width={26} height={24} unoptimized />
             Zeno
           </Link>
           <nav className={s.navLinks} aria-label="Main">
@@ -158,7 +169,7 @@ export function HomePage() {
                 kind="phone"
                 src="/site/iphone-paid.webp"
                 alt="Invoice INV-0413 on an iPhone, marked Paid with a balance due of KSh 0"
-                priority
+                eager
                 sizes="(min-width: 1180px) 260px, 26vw"
               />
             </div>
@@ -458,7 +469,7 @@ export function HomePage() {
         <div className={s.footInner}>
           <div className={s.footBrand}>
             <Link href="/" className={s.logo}>
-              <Image src="/site/zeno-mark.png" alt="" width={26} height={24} priority />
+              <Image src="/site/zeno-mark.png" alt="" width={26} height={24} unoptimized />
               Zeno
             </Link>
             <p>M-Pesa-first accounting, CRM and payroll for Kenyan businesses.</p>
