@@ -115,7 +115,7 @@ Change from the Phase 7 plan: the walkthrough ask on step 4 is a WhatsApp link t
    - Pick an owner email you control and a guest email (e.g. `demo@zenobooks.co.ke`).
    - Generate a 24+ character guest password.
    - Run `seed-demo.ts --confirm` against production. It prints the org, quote and invoice ids.
-3. **Payroll:** sign in as the owner (reset its password first) and add 6 employees. Run and post one payroll.
+3. **Payroll:** run `DEMO_ORG_ID=... seed-payroll.ts --confirm`. It adds the Kenyan statutory rules (PAYE, relief, NSSF tiers, AHL, SHIF, NITA), 6 fictional staff, and last month's run, posted and paid from the Main Bank Account.
 4. **Env in Vercel:** `DEMO_ORG_ID`, `DEMO_TOUR_QUOTE_ID`, `DEMO_TOUR_INVOICE_ID`, `DEMO_GUEST_EMAIL`, `DEMO_GUEST_PASSWORD`. Redeploy.
 5. **Golden snapshot:** run `save-golden.ts --confirm` with `DEMO_ORG_ID` set.
 6. **Ian walks the tour** on his phone, cold, from `zenobooks.co.ke/demo`.

@@ -10,7 +10,7 @@
  * convertQuoteToInvoice, recordPayment) so the ledger is posted exactly as it
  * is for real users. No real people: fictional businesses, @example.com
  * emails, 0700 000 xxx phones. Afterwards: run one payroll in the app as the
- * owner, then `scripts/demo/save-golden.ts --confirm`.
+ * owner (scripts/demo/seed-payroll.ts), then `scripts/demo/save-golden.ts --confirm`.
  */
 export {};
 
@@ -214,7 +214,7 @@ async function main() {
   if (inv.number !== "INV-0412") console.warn(`Warning: the story invoice is ${inv.number}, not INV-0412`);
   console.log("\nSet in Vercel (and .env.local for local testing):");
   console.log(`  DEMO_ORG_ID=${orgId}\n  DEMO_TOUR_QUOTE_ID=${quoteId}\n  DEMO_TOUR_INVOICE_ID=${invoiceId}\n  DEMO_GUEST_EMAIL=${guestEmail}\n  DEMO_GUEST_PASSWORD=(the one you passed in)`);
-  console.log("\nNext: run one payroll in the app as the owner, then scripts/demo/save-golden.ts --confirm");
+  console.log("\nNext: scripts/demo/seed-payroll.ts --confirm, then scripts/demo/save-golden.ts --confirm");
 }
 
 main()
