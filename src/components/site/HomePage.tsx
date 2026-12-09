@@ -281,14 +281,19 @@ export function HomePage() {
               <h2 className={s.h2}>Three steps. The first one takes a minute.</h2>
             </div>
             <ol className={s.steps}>
-              {[
-                "See it live in a real company.",
-                "Start your 30-day trial. No card.",
-                "Send your first invoice with an M-Pesa prompt.",
-              ].map((t, i) => (
+              {(
+                [
+                  ["See it live in a real company.", "Open a working print shop’s books. No signup, nothing to install."],
+                  ["Start your 30-day trial.", "Every module, free for 30 days. No card."],
+                  ["Send your first invoice.", "Add the M-Pesa prompt and your customer pays from their phone."],
+                ] as const
+              ).map(([t, d], i) => (
                 <li key={t} className={s.step} data-reveal>
-                  <span className={s.stepK}>{i + 1}</span>
-                  <span className={s.stepT}>{t}</span>
+                  <span className={`${s.stepK} ${s.num}`} aria-hidden>
+                    {i + 1}
+                  </span>
+                  <h3 className={s.stepT}>{t}</h3>
+                  <p className={s.stepD}>{d}</p>
                 </li>
               ))}
             </ol>
