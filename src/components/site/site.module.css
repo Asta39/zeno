@@ -1220,3 +1220,43 @@
   border-color: var(--g900);
   color: #fff;
 }
+
+/* ---------- 404 and error ---------- */
+.statusPage {
+  min-height: 62vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.statusCtas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  justify-content: center;
+  align-items: center;
+  margin-top: 40px;
+}
+.statusCtas button {
+  border: 0;
+  cursor: pointer;
+}
+.errPage {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 24px var(--gutter) 48px;
+}
+.errPage .statusPage {
+  flex: 1;
+}
+.errRef {
+  margin-top: 24px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--g100);
+  font: 0.875rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--g600);
+  user-select: all;
+}

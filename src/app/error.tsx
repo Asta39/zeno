@@ -1,9 +1,9 @@
 "use client";
 
-import { ErrorScreen } from "@/components/ErrorScreen";
+import { SiteError } from "@/components/site/SiteError";
 
-/** Catches errors in route layouts (e.g. the admin or app layout) before
- *  they fall through to the bare global error page. */
+/** Catches errors in public pages and in route layouts (e.g. the admin or app
+ *  layout) before they fall through to the global error page. */
 export default function RootError(props: { error: Error & { digest?: string }; reset: () => void }) {
-  return <ErrorScreen {...props} where="Root" fullPage />;
+  return <SiteError {...props} />;
 }
