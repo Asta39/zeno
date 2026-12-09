@@ -2,24 +2,18 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import type { Metadata } from "next";
 import { getUser } from "@/lib/supabase/server";
-import { ZenoHero } from "@/components/ZenoHero";
-import { ZenoShowcase } from "@/components/ZenoShowcase";
-import { ZenoAI } from "@/components/ZenoAI";
-import { ZenoPricing } from "@/components/ZenoPricing";
-import { ZenoPerks } from "@/components/ZenoPerks";
-import { ZenoFAQ } from "@/components/ZenoFAQ";
-import { ZenoFooter } from "@/components/ZenoFooter";
 import { PRICING_PACKAGES } from "@/lib/pricing-packages";
-import { FAQS } from "@/lib/faq-content";
+import { HomePage } from "@/components/site/HomePage";
+import { SITE_FAQS } from "@/components/site/site-faqs";
 
 export const dynamic = "force-dynamic";
 
 // Was inheriting the root layout's generic "Zeno" title/description
 // verbatim — this is the one page that most needs its own, since it's the
 // only page a search engine or a first-time visitor ever lands on cold.
-const TITLE = "Zeno — Accounting, CRM & Payroll Software for Kenyan Businesses";
+const TITLE = "Zeno · M-Pesa-first accounting, CRM & payroll for Kenyan businesses";
 const DESCRIPTION =
-  "KRA-compliant invoicing, M-Pesa reconciliation, and payroll (PAYE, NSSF, SHIF, AHL) in one place. 30-day free trial, module-based pricing — pick Accounting, CRM, and/or Payroll.";
+  "Tomorrow never pays. Zeno sends the M-Pesa prompt today: quote, take the deposit, collect the balance, and always know who still owes you. Payroll with PAYE, NSSF, SHIF and AHL. 30-day free trial.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -61,13 +55,12 @@ const softwareApplicationJsonLd = {
 };
 
 /** FAQPage schema — reuses the exact same Q&A content rendered on the page
- *  (src/components/ZenoFAQ.tsx), already verified accurate against the
- *  product's real billing/tax behavior, so there's nothing here that isn't
- *  also visible and true on the page itself. */
+ *  (src/components/site/site-faqs.ts), so there's nothing here that isn't
+ *  also visible on the page itself. */
 const faqJsonLd = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
-  mainEntity: FAQS.map((item) => ({
+  mainEntity: SITE_FAQS.map((item) => ({
     "@type": "Question",
     name: item.q,
     acceptedAnswer: { "@type": "Answer", text: item.a },
@@ -84,16 +77,10 @@ export default async function LandingPage() {
   if (cookieStore.get("zeno_returning")) redirect("/login");
 
   return (
-    <main>
+    <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareApplicationJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
-      <ZenoHero />
-      <ZenoShowcase />
-      <ZenoAI />
-      <ZenoPricing />
-      <ZenoPerks />
-      <ZenoFAQ />
-      <ZenoFooter />
-    </main>
+      <HomePage />
+    </>
   );
 }
