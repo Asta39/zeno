@@ -39,7 +39,28 @@ export async function middleware(request: NextRequest) {
       return new NextResponse("Too many requests", { status: 429 });
     }
   }
+  // Homepage: a visitor with no Supabase session cookie can't be signed in,
+  // so skip the auth round trip (about half a second) and serve the static
+  // page straight away. Anyone with a session cookie still goes through
+  // updateSession, which sends signed-in users to /home.
+  if (path === "/" && !hasSupabaseSessionCookie(request)) {
+    if (request.cookies.get("zeno_returning")) return redirectTo(request, "/login");
+    return;
+  }
   return await updateSession(request);
+}
+
+/** Supabase SSR stores the session as sb-<project>-auth-token, split into
+ *  .0/.1 chunks when large. */
+function hasSupabaseSessionCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+}
+
+function redirectTo(request: NextRequest, pathname: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  url.search = "";
+  return NextResponse.redirect(url);
 }
 
 export const config = {

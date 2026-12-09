@@ -102,6 +102,15 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // Returning visitor (signed in or up on this device before) whose session
+  // has ended: skip the marketing page and go straight to login. Used to live
+  // in the homepage itself, which made the page dynamic.
+  if (!user && pathname === "/" && request.cookies.get("zeno_returning")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    return NextResponse.redirect(url);
+  }
+
   if (user && (pathname === "/login" || pathname === "/signup" || pathname === "/")) {
     // Already logged in → redirect to the dashboard, not the marketing page
     const url = request.nextUrl.clone();
