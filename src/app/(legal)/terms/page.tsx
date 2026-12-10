@@ -4,7 +4,7 @@ export const metadata = {
   alternates: { canonical: "/terms" },
 };
 
-const LAST_UPDATED = "31 August 2026";
+const LAST_UPDATED = "10 December 2026";
 
 export default function TermsPage() {
   return (
@@ -24,8 +24,8 @@ export default function TermsPage() {
         payroll (statutory deductions, staff loans, salary advances) tools, along with
         payment-gateway integration (M-Pesa, Kopo Kopo), receipt delivery, a self-service
         customer portal, and an AI assistant (see section 8). Which of the CRM, Accounting and
-        Payroll modules your organisation can see is based on what you've arranged with us — see
-        section 3. We are a software provider — we are <strong>not</strong> a bank, a money
+        Payroll modules your organisation can see after the trial is based on the module package
+        you buy — see section 3. We are a software provider — we are <strong>not</strong> a bank, a money
         remitter, or a tax agent.
       </p>
 
@@ -38,10 +38,10 @@ export default function TermsPage() {
 
       <h2>3. Trial, fees and billing</h2>
       <ul>
-        <li>New accounts get a free trial with full access to every module. If you don&apos;t activate before the trial ends, access is paused (a single contact screen replaces the app) until we reactivate your account.</li>
-        <li>Reactivation requires a one-time setup fee, agreed with us directly, paid outside the Service.</li>
-        <li>Once active, you pay a monthly maintenance fee based on the number of seats (yourself plus each staff member you add) on your account — shown on your Billing screen and recalculated automatically as your headcount changes. You may pay it in-app via M-Pesa/card, or have us record a payment made outside the Service.</li>
-        <li>Which of CRM, Accounting and Payroll your staff can see reflects what's been paid for; toggling a module off only hides it from the interface — your data for it is preserved, not deleted, and can be switched back on.</li>
+        <li>New accounts get a free 30-day trial with full access to every module. No payment card is needed. If you don&apos;t buy a module package before the trial ends, access is paused (a screen to choose a plan or contact us replaces the app) until your package is set up. Nothing you entered is deleted.</li>
+        <li>To continue after the trial you buy a module package for a one-time price. Every package includes CRM; you can add Accounting, Payroll or both. The price is the one shown on our <a href="/pricing">Pricing page</a> for that package when you request it (currently KSh 50,000 to KSh 100,000). You pay it once, by M-Pesa, when we set your account up.</li>
+        <li>Once active, you also pay a monthly maintenance fee for each seat on your account (yourself plus each staff member who logs in), currently KSh 1,000 per seat a month as shown on our Pricing page. It is shown on your Billing screen and recalculated automatically as your headcount changes. You may pay it in-app via M-Pesa/card, or have us record a payment made outside the Service.</li>
+        <li>Which of CRM, Accounting and Payroll your staff can see reflects the module package you bought; toggling a module off only hides it from the interface — your data for it is preserved, not deleted, and can be switched back on.</li>
         <li>We may suspend an account for non-payment of the maintenance fee or at our discretion for the reasons in section 10; suspension pauses access the same way an expired trial does.</li>
       </ul>
 
