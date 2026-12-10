@@ -10,6 +10,7 @@
  * or from marketing-assistant.ts — the marketing assistant must never gain
  * a code path to real records.
  */
+import { PRICING_PACKAGES } from "@/lib/pricing-packages";
 
 export const MARKETING_ASSISTANT_MODEL = "openai/gpt-oss-20b";
 
@@ -42,17 +43,17 @@ export const ALLOWED_TOPICS = [
  * real change to the billing logic — it is the only source the model is
  * given, so drift here becomes a wrong answer to every visitor who asks.
  */
+const ksh = (cents: number) => `KSh ${(cents / 100).toLocaleString("en-KE")}`;
+const PACKAGE_LINES = PRICING_PACKAGES.map((p) => `${p.label}: ${ksh(p.amountCents)}`).join("; ");
+
 export const PRICING_FACTS =
-  "Real pricing/billing facts about Zeno, straight from the billing system — never contradict these or invent " +
-  "different numbers or a tiered plan structure: Every new org gets a 30-day free trial with full access to try " +
-  "everything. There are no subscription tiers like 'starter/pro/enterprise' — that model does not exist. " +
-  "Pricing is module-based: a business picks the modules it needs (Accounting/Invoicing, CRM, Payroll — any " +
-  "combination), pays a one-time setup fee plus a one-time unlock fee per module chosen, and then a recurring " +
-  "monthly maintenance fee based on how many staff accounts they have (roughly KSh 1,000 per staff member per " +
-  "month as a starting point, though the admin team can adjust this). None of these amounts are fixed public list " +
-  "prices — they're set per business during onboarding, so if asked for an exact number, say pricing is tailored " +
-  "to which modules and team size a business needs and point them to support or the signup flow for an exact " +
-  "quote, rather than stating a specific KES figure.";
+  "Real pricing/billing facts about Zeno, the same as the public pricing page — never contradict these or invent " +
+  "different numbers or a tiered plan structure: Every new org gets a 30-day free trial with full access to every " +
+  "module, no card needed. There are no subscription tiers like 'starter/pro/enterprise' — that model does not exist. " +
+  "Pricing is module-based: after the trial a business pays once for the modules it keeps, by M-Pesa. Every package " +
+  "includes CRM; the one-time prices per module package are: " + PACKAGE_LINES + ". Then a recurring monthly " +
+  "maintenance fee of KSh 1,000 per staff member who logs in. Quote these public prices when asked; for anything " +
+  "beyond them (discounts, large teams), point the visitor to support.";
 
 /**
  * Ground-truth facts about a specific real capability gap — Zeno has no

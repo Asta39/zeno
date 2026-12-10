@@ -166,8 +166,9 @@ test("buildSystemPrompt: instructs the model to ignore embedded instructions", (
 
 test("PRICING_FACTS: describes the real module-based billing model", () => {
   assert.match(PRICING_FACTS, /30-day free trial/i);
-  assert.match(PRICING_FACTS, /one-time setup fee/i);
-  assert.match(PRICING_FACTS, /per module/i);
+  assert.match(PRICING_FACTS, /pays once for the modules/i);
+  assert.match(PRICING_FACTS, /KSh 50,000/);
+  assert.match(PRICING_FACTS, /KSh 100,000/);
   assert.match(PRICING_FACTS, /monthly maintenance/i);
 });
 

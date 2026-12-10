@@ -5,6 +5,10 @@ import { errMsg } from "@/lib/err-msg";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { completeWelcomeTrialAction, type ModulePreference } from "./actions";
+import { PRICING_PACKAGES } from "@/lib/pricing-packages";
+
+const PRICE_MIN = Math.min(...PRICING_PACKAGES.map((p) => p.amountCents)) / 100;
+const PRICE_MAX = Math.max(...PRICING_PACKAGES.map((p) => p.amountCents)) / 100;
 
 const TRIAL_FEATURES = [
   { icon: "receipt", label: "Invoicing, quotes & credit notes", desc: "KRA-compliant VAT on every line" },
@@ -88,7 +92,7 @@ export function WelcomeTrialClient({ orgName, trialDays, perStaffFeeKes }: { org
         <div className="card p-6">
           <h2 className="text-[15px] font-bold text-[var(--color-ink-900)]">What happens when your trial ends</h2>
           <p className="text-[13px] text-[var(--color-ink-500)] mt-2 leading-relaxed">
-            After {trialDays} days, access pauses — every page shows a single screen with our contact details until we reactivate your account. Reactivation is a one-time setup fee, agreed directly with us, after which you're billed KSh {perStaffFeeKes.toLocaleString("en-KE")} per seat per month (you plus every staff member you add) — covers hosting, backups, KRA compliance updates and support, and you can pay it in-app or have us record it for you. Nothing you enter during the trial is lost — it's all still there the moment you're reactivated.
+            After {trialDays} days, access pauses — every page shows a single screen with our contact details until we reactivate your account. To keep going, you pay once for the modules you pick (KSh {PRICE_MIN.toLocaleString("en-KE")} to KSh {PRICE_MAX.toLocaleString("en-KE")}, the same prices as on our pricing page) by M-Pesa, then you're billed KSh {perStaffFeeKes.toLocaleString("en-KE")} per seat per month (you plus every staff member you add) — covers hosting, backups, KRA compliance updates and support, and you can pay it in-app or have us record it for you. Nothing you enter during the trial is lost — it's all still there the moment you're reactivated.
           </p>
         </div>
 
