@@ -5,6 +5,9 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Entitlements } from "@/lib/billing";
 import { fmtKES } from "@/lib/money";
+import { AfterTrialSteps, PlanRequest, fmtDay } from "@/components/billing/PlanPicker";
+
+const PLAN_BY_PREF: Record<string, string> = { crm: "crm", crm_accounting: "crm_accounting", crm_payroll: "crm_payroll", all: "crm_accounting_payroll" };
 import { initiateMaintenancePaymentAction, initiateMaintenanceCardPaymentAction, checkMaintenancePaymentAction } from "./actions";
 
 interface PaymentRow {
@@ -46,11 +49,19 @@ const WHY_US = [
 
 export function BillingClient({
   entitlements,
+  orgName,
+  memberName,
+  modulePreference,
+  perStaffFeeKes,
   orgPhone,
   orgEmail,
   history,
 }: {
   entitlements: Entitlements;
+  orgName: string;
+  memberName: string;
+  modulePreference: string | null;
+  perStaffFeeKes: number;
   orgPhone: string;
   orgEmail: string;
   history: PaymentRow[];
@@ -147,12 +158,11 @@ export function BillingClient({
   return (
     <div className="space-y-16 pb-12 relative">
       {/* Hero */}
-      <div className="relative pt-12 pb-8 text-center rounded-3xl overflow-hidden bg-gradient-to-b from-[var(--color-brand)]/10 to-transparent">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full max-w-2xl bg-[var(--color-brand)]/5 blur-3xl rounded-full" />
-        <div className="relative z-10 px-4">
+      <div className="pt-8 pb-2 text-center">
+        <div className="px-4">
           <div
             className={`inline-flex items-center gap-2 px-3 py-1 text-xs font-semibold rounded-full mb-4 ${
-              entitlements.status === "trial" ? "bg-amber-100 text-amber-800" : "bg-[var(--color-brand)]/10 text-[var(--color-brand)]"
+              entitlements.status === "trial" ? "bg-amber-100 text-amber-800" : "bg-[#cfdc00] text-[#1d1d1f]"
             }`}
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -161,7 +171,7 @@ export function BillingClient({
             {entitlements.status === "trial" ? `Trial · ${entitlements.trialDaysLeft} day${entitlements.trialDaysLeft === 1 ? "" : "s"} left` : "Active account"}
           </div>
           <h1 className="text-4xl md:text-5xl font-extrabold text-[var(--color-ink-900)] tracking-tight">
-            Everything your business <br className="md:hidden" /> needs, all included
+            Pay once. <br className="md:hidden" /> Then per staff member.
           </h1>
           <p className="mt-4 text-base text-[var(--color-ink-600)] max-w-2xl mx-auto">
             Pay once for your modules, then a monthly fee per staff member — no monthly tiers.
@@ -171,17 +181,7 @@ export function BillingClient({
 
       {/* Status / fee card */}
       <div className="max-w-2xl mx-auto px-4">
-        {entitlements.status === "trial" && (
-          <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900">
-            <div className="text-[13.5px] font-semibold">
-              Trial — {entitlements.trialDaysLeft} day{entitlements.trialDaysLeft === 1 ? "" : "s"} left
-            </div>
-            <div className="mt-1 text-[13px] text-amber-800">
-              Full access until {entitlements.trialEndsAt}. Contact us to continue after the trial ends.
-            </div>
-          </div>
-        )}
-
+        {entitlements.status !== "trial" && (
         <div className="card p-6">
           <div className="text-[12.5px] text-[var(--color-ink-600)]">Monthly maintenance fee</div>
           <div className="mt-1 text-[34px] stat-figure tnum">
@@ -209,13 +209,34 @@ export function BillingClient({
             )
           )}
         </div>
+        )}
       </div>
+
+      {entitlements.status === "trial" && (
+        <div className="max-w-3xl mx-auto px-4 space-y-6">
+          <div className="text-center">
+            <h2 className="text-2xl font-bold text-[var(--color-ink-900)] tracking-tight">Keep going after {fmtDay(entitlements.trialEndsAt)}</h2>
+            <p className="text-[13.5px] text-[var(--color-ink-500)] mt-2 max-w-lg mx-auto">
+              {entitlements.trialDaysLeft} day{entitlements.trialDaysLeft === 1 ? "" : "s"} of your trial left. Pick the plan you&apos;ll keep and we&apos;ll set it up before it ends.
+            </p>
+          </div>
+          <PlanRequest
+            orgName={orgName}
+            defaultName={memberName}
+            defaultPhone={orgPhone}
+            defaultEmail={orgEmail}
+            defaultPlan={modulePreference ? PLAN_BY_PREF[modulePreference] : null}
+            perStaffFeeKes={perStaffFeeKes}
+          />
+          <AfterTrialSteps endsOn={entitlements.trialEndsAt} perStaffFeeKes={perStaffFeeKes} />
+        </div>
+      )}
 
       {/* What's included */}
       <div className="max-w-5xl mx-auto px-4">
         <h2 className="text-2xl font-bold text-center text-[var(--color-ink-900)] tracking-tight">What's included</h2>
         <p className="text-center text-[13.5px] text-[var(--color-ink-500)] mt-2 max-w-lg mx-auto">
-          Every module below is part of your account from day one — nothing here is a paid add-on.
+          Everything below is open during your trial. After it, you keep the modules in your plan.
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">
           {INCLUDED_FEATURES.map((f) => (

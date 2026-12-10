@@ -32,6 +32,8 @@ export interface Entitlements {
   trialDaysLeft: number; // 0 when not on trial or trial has ended
   monthlyFeeCents: number;
   nextMaintenanceDueAt: string | null;
+  /** Why a locked org is locked: its trial ran out, or an admin suspended it. Null when not locked. */
+  lockReason: "trial_ended" | "suspended" | null;
 }
 
 /**
@@ -65,6 +67,7 @@ export function resolveBillingAccess(
     trialDaysLeft,
     monthlyFeeCents: sub.monthlyFeeCents,
     nextMaintenanceDueAt: sub.nextMaintenanceDueAt,
+    lockReason: status !== "locked" ? null : sub.billingStatus === "suspended" ? "suspended" : "trial_ended",
   };
 }
 
