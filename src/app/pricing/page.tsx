@@ -3,6 +3,7 @@ import { SiteShell } from "@/components/site/SiteShell";
 import { RevealOnScroll } from "@/components/site/site-motion";
 import { Ctas, PageEnd } from "@/components/site/blocks";
 import { PricingPlans } from "@/components/site/PricingPlans";
+import { PlanCompare } from "@/components/site/PlanCompare";
 import { SITE_FAQS } from "@/components/site/site-faqs";
 import { PRICING_PACKAGES } from "@/lib/pricing-packages";
 import s from "@/components/site/site.module.css";
@@ -56,10 +57,17 @@ export default function PricingPage() {
             <li>Books stay intact</li>
             <li>Free onboarding help</li>
           </ul>
+          <p className={s.compareJump} data-reveal>
+            <a className={s.inline} href="#compare">
+              Compare every feature
+            </a>
+          </p>
         </div>
       </section>
 
-      <section className={`${s.sec} ${s.secTight} ${s.secWhite}`}>
+      <PlanCompare packages={packages} best="crm_accounting_payroll" />
+
+      <section className={s.sec}>
         <div className={s.wrap}>
           <div className={s.head} data-reveal>
             <h2 className={s.h2}>Questions owners ask</h2>

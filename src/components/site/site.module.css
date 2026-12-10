@@ -1601,3 +1601,195 @@
   color: var(--g400);
   font-size: 1rem;
 }
+
+/* ---------- plan comparison table (/pricing) ---------- */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.pc {
+  width: 100%;
+  margin-top: clamp(32px, 5vw, 56px);
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  text-align: left;
+}
+.pcFeatCol {
+  width: 40%;
+}
+@media (max-width: 759px) {
+  .pcFeatCol {
+    width: 34%;
+  }
+}
+.pc thead th {
+  position: sticky;
+  top: 68px;
+  z-index: 2;
+  background: #fff;
+  padding: 16px 8px 16px;
+  border-bottom: 1px solid var(--g900);
+  vertical-align: bottom;
+  text-align: center;
+}
+.pc thead th.pcCorner {
+  text-align: left;
+}
+.pcName {
+  display: block;
+  font: 500 clamp(0.8125rem, 0.7rem + 0.45vw, 1.0625rem) / 1.25 var(--f-display);
+  color: var(--g900);
+  text-wrap: balance;
+}
+.pcShort {
+  display: none;
+}
+@media (max-width: 759px) {
+  .pcLong {
+    display: none;
+  }
+  .pcShort {
+    display: inline;
+  }
+}
+.pcPrice {
+  display: block;
+  margin-top: 4px;
+  font-size: clamp(0.6875rem, 0.62rem + 0.3vw, 0.875rem);
+  color: var(--g500);
+  white-space: nowrap;
+}
+.pc thead th.pcBest {
+  border-radius: 12px 12px 0 0;
+}
+.pc thead th.pcBest .pcName::before {
+  content: "";
+  display: block;
+  width: 28px;
+  height: 6px;
+  margin: 0 auto 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+.pcBest {
+  background: var(--g50);
+}
+.pc thead th.pcBest {
+  background: #f8f8f9;
+}
+.pc tbody th,
+.pc tbody td {
+  padding: 16px 8px;
+  border-bottom: 0.5px solid var(--g200);
+  vertical-align: middle;
+}
+.pc tbody th {
+  padding-left: 0;
+  font-weight: 400;
+}
+.pc tbody td {
+  text-align: center;
+}
+.pcFeat {
+  display: block;
+  font: 500 clamp(0.875rem, 0.8rem + 0.3vw, 1rem) / 1.35 var(--f-sans);
+  color: var(--g900);
+}
+.pcDetail {
+  display: block;
+  margin-top: 2px;
+  font-size: clamp(0.75rem, 0.7rem + 0.25vw, 0.875rem);
+  line-height: 1.45;
+  color: var(--g500);
+}
+.pc .pcGroup th {
+  padding: clamp(32px, 4vw, 48px) 0 12px;
+  border-bottom: 0.5px solid var(--g200);
+  text-align: left;
+  background: transparent;
+}
+.pcGroup span {
+  display: block;
+  font: 500 clamp(1.125rem, 1rem + 0.5vw, 1.375rem) / 1.2 var(--f-display);
+  letter-spacing: -0.01em;
+  color: var(--g900);
+}
+.pcGroup small {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.9375rem;
+  color: var(--g500);
+}
+.pcYes,
+.pcNo {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+}
+.pcYes {
+  border-radius: 50%;
+  background: var(--g900)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 10.5l2.6 2.5L14 7.5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center/22px no-repeat;
+}
+.pcNo {
+  background: linear-gradient(var(--g300, #c7c7cc), var(--g300, #c7c7cc)) center/12px 1.5px no-repeat;
+}
+@media (max-width: 759px) {
+  .pcYes {
+    width: 18px;
+    height: 18px;
+    background-size: 18px;
+  }
+}
+.pcVal {
+  font: 500 clamp(0.8125rem, 0.75rem + 0.3vw, 1rem) / 1.2 var(--f-display);
+  color: var(--g900);
+}
+.compareJump {
+  margin-top: 24px !important;
+  text-align: center;
+  font: 500 1rem/1.4 var(--f-sans);
+}
+html:has(#compare) {
+  scroll-padding-top: 80px;
+}
+@media (max-width: 759px) {
+  .pcFeatCol {
+    width: 30%;
+  }
+  .pc thead th {
+    padding: 12px 2px;
+    top: 72px;
+  }
+  .pcName {
+    font-size: 0.6875rem;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+  .pcKsh {
+    display: none;
+  }
+  .pcPrice {
+    font-size: 0.6875rem;
+  }
+  .pc tbody td {
+    padding: 14px 2px;
+  }
+  .pc tbody th {
+    padding-right: 8px;
+  }
+}
+.pc thead th {
+  box-shadow: 0 -24px 0 #fff;
+}
+.pc thead th.pcBest {
+  box-shadow: 0 -24px 0 #fff;
+}

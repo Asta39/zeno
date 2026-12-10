@@ -8,8 +8,8 @@ const fmt = (cents: number) => (cents / 100).toLocaleString("en-KE");
 
 /** What each module brings, shown under every package that includes it. */
 const MODULE_POINTS: Record<string, string> = {
-  CRM: "Customers, deals, follow-ups and bulk SMS",
-  Accounting: "Invoices, M-Pesa prompts, expenses, VAT and reports",
+  CRM: "Customers, quotes, invoices and M-Pesa prompts",
+  Accounting: "Expenses, bills, banking, VAT and reports",
   Payroll: "PAYE, NSSF, SHIF, AHL and payslips",
 };
 
