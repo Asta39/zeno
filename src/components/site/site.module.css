@@ -1401,7 +1401,9 @@
 .planFlag {
   position: absolute;
   top: -12px;
-  left: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
   height: 24px;
   display: inline-flex;
   align-items: center;
