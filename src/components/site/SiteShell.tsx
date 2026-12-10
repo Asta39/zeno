@@ -56,19 +56,15 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       <footer className={s.footer}>
         <div className={s.footInner}>
           <div className={s.footBrand}>
-            <Link href="/" className={s.logo}>
-              <Image src="/site/zeno-mark.png" alt="" width={26} height={24} unoptimized />
-              Zeno
-            </Link>
-            <p>M-Pesa-first accounting, CRM and payroll for Kenyan businesses.</p>
-            <p>
-              Not sure yet?{" "}
-              <a className={s.inline} href="https://wa.me/254115706542?text=Hi%2C%20I%27d%20like%20a%2010-minute%20Zeno%20walkthrough">
-                Get a 10-minute walkthrough on WhatsApp ›
-              </a>
-            </p>
+            <p className={s.footLead}>M-Pesa-first accounting, CRM and payroll for Kenyan businesses.</p>
+            <a
+              className={s.footWa}
+              href="https://wa.me/254115706542?text=Hi%2C%20I%27d%20like%20a%2010-minute%20Zeno%20walkthrough"
+            >
+              Get a 10-minute walkthrough on WhatsApp
+            </a>
           </div>
-          <div className={s.footCols}>
+          <nav className={s.footCols} aria-label="Footer">
             <div>
               <p className={s.footHead}>Product</p>
               {sections.map((l) => (
@@ -88,9 +84,17 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
               <Link href="/login">Log in</Link>
               <a href="mailto:hello@zenobooks.co.ke">hello@zenobooks.co.ke</a>
             </div>
-          </div>
+          </nav>
         </div>
-        <p className={s.copy}>© {new Date().getFullYear()} Zeno</p>
+        <div className={s.footBar}>
+          <p>© {new Date().getFullYear()} Zeno</p>
+          <p>Pay by M-Pesa. No card needed for the trial.</p>
+        </div>
+        <Link href="/" className={s.footLogo} aria-label="Zeno home">
+          <span className={s.footLogoClip}>
+            <Image src="/site/zeno-logo-footer.webp" alt="" width={2706} height={534} unoptimized />
+          </span>
+        </Link>
       </footer>
     </div>
   );

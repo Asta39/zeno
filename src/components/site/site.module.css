@@ -858,10 +858,13 @@
 
 /* footer */
 .footer {
-  border-top: 0.5px solid var(--g200);
-  padding: 64px 0 32px;
+  position: relative;
+  overflow: hidden;
+  background: var(--ink);
+  border-top: 1px solid var(--ink-line);
+  color: var(--g400);
+  padding: clamp(64px, 9vw, 112px) 0 0;
   font-size: 0.9375rem;
-  color: var(--g500);
 }
 .footInner {
   max-width: 1240px;
@@ -874,38 +877,118 @@
 }
 .footBrand {
   display: grid;
-  gap: 12px;
-  max-width: 40ch;
+  gap: 24px;
+  align-content: start;
+  max-width: 30ch;
 }
-.footBrand p {
-  line-height: 1.5;
+.footLead {
+  font: 500 clamp(1.375rem, 1.1rem + 1vw, 1.875rem) / 1.2 var(--f-display);
+  letter-spacing: -0.015em;
+  color: var(--g50);
+  text-wrap: balance;
+}
+.footWa {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--ink-line);
+  background: var(--ink2);
+  color: var(--g50);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.2s, background 0.2s;
+}
+.footWa::after {
+  content: "›";
+  color: var(--accent);
+}
+.footWa:hover {
+  border-color: #48484a;
+  background: #212123;
 }
 .footCols {
   display: flex;
   flex-wrap: wrap;
-  gap: 32px 64px;
+  gap: 32px clamp(40px, 6vw, 88px);
 }
 .footCols > div {
   display: grid;
-  gap: 8px;
+  gap: 12px;
   align-content: start;
 }
 .footCols a {
-  color: var(--g500);
+  color: var(--g400);
   text-decoration: none;
+  transition: color 0.2s;
 }
 .footCols a:hover {
-  color: var(--g900);
+  color: var(--g50);
 }
 .footHead {
-  color: var(--g900);
+  color: var(--g50);
   font-weight: 500;
+  margin-bottom: 4px !important;
 }
-.copy {
+.footBar {
   max-width: 1240px;
-  margin: 48px auto 0 !important;
-  padding: 0 var(--gutter);
+  margin: clamp(56px, 8vw, 96px) auto 0;
+  padding: 24px var(--gutter) 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  justify-content: space-between;
   font-size: 0.875rem;
+  color: #8e8e93;
+  position: relative;
+}
+.footBar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--gutter);
+  right: var(--gutter);
+  border-top: 1px solid var(--ink-line);
+}
+.footLogo {
+  display: block;
+  max-width: 1240px;
+  margin: clamp(40px, 6vw, 72px) auto 0;
+  padding: 0 var(--gutter);
+}
+/* the logo sinks a little into the bottom edge of the page */
+.footLogoClip {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 2706 / 495;
+  view-timeline-name: --footlogo;
+}
+.footLogo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .footLogo img {
+      animation: footRise linear both;
+      animation-timeline: --footlogo;
+      animation-range: entry 0% entry 100%;
+    }
+  }
+}
+@keyframes footRise {
+  from {
+    transform: translateY(28%);
+    opacity: 0.25;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
 }
 
 /* ---------- motion (calm budget) ---------- */
