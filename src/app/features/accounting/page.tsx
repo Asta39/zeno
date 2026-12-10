@@ -26,19 +26,19 @@ export default function AccountingPage() {
             Books that <span className={s.accent}>keep</span> themselves.
           </>
         }
-        lead="Quote it, invoice it, collect it by M-Pesa. The ledger, VAT and reports follow on their own."
+        lead="Every plan quotes, invoices and collects by M-Pesa. Accounting turns that into books: bank matching, spending, VAT and reports, on their own."
         shot="/site/mac-pnl.webp"
         alt="Profit & Loss for November 2026: income KSh 2,492,715, costs KSh 410,404, net profit KSh 2,082,311"
       />
 
       <Feature
-        eyebrow="Quotes & invoices"
+        eyebrow="Quotes & invoices · with CRM, in every plan"
         title="From quote to invoice in one click."
         body="Price the job with VAT on every line, send the PDF on WhatsApp, and turn it into an invoice when they say yes."
         checks={[
           ["VAT worked out.", "16%, inclusive or on top, per line."],
           ["Deposits and balances.", "Part payments sit on the invoice; the balance due is always right."],
-          ["Recurring invoices.", "Rent, retainers and subscriptions go out on schedule."],
+          ["Templates.", "Your layout and terms on every quote and invoice."],
         ]}
         visual={<DeviceShot kind="mac" src="/site/mac-quote.webp" alt="Quote QT-0380 for Upendo Sacco: 500 A3 wall calendars, KSh 90,000 with VAT" />}
       />
@@ -46,7 +46,7 @@ export default function AccountingPage() {
       <Feature
         flip
         tinted
-        eyebrow="Get paid"
+        eyebrow="Get paid · with CRM, in every plan"
         title="Send the M-Pesa prompt from the invoice."
         body="Their phone asks for the PIN. When they pay, the invoice is marked paid and the receipt goes out."
         checks={[
@@ -89,8 +89,8 @@ export default function AccountingPage() {
           ["Profit & Loss, Balance Sheet, Cash Flow", "Run any period, any location. Export to CSV or PDF."],
           ["VAT3 and WHT", "An iTax VAT3 prefill and a withholding tax report each month."],
           ["Trial balance and general ledger", "For your accountant, with journals they can post."],
-          ["Credit notes", "Full or partial, linked to the invoice."],
-          ["Items & stock", "Products, warehouses and stock transfers."],
+          ["Recurring templates", "Rent, retainers and regular bills go out on schedule."],
+          ["Locations and cost centres", "See profit by branch or department."],
           ["Fixed assets", "Track what you own and its depreciation."],
           ["Loans and budgets", "Business loans with their schedule; budgets against actuals."],
           ["Period lock", "Close a month so nobody changes it by mistake."],

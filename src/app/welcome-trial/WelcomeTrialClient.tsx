@@ -5,6 +5,15 @@ import { errMsg } from "@/lib/err-msg";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { completeWelcomeTrialAction, type ModulePreference } from "./actions";
+import { AfterTrialSteps, PlanGrid } from "@/components/billing/PlanPicker";
+
+/** Plan tiles use the pricing-page package keys; the stored preference keeps its own names. */
+const PREF_BY_PLAN: Record<string, ModulePreference> = {
+  crm: "crm",
+  crm_accounting: "crm_accounting",
+  crm_payroll: "crm_payroll",
+  crm_accounting_payroll: "all",
+};
 
 const TRIAL_FEATURES = [
   { icon: "receipt", label: "Invoicing, quotes & credit notes", desc: "KRA-compliant VAT on every line" },
@@ -17,17 +26,12 @@ const TRIAL_FEATURES = [
   { icon: "user-plus", label: "Unlimited staff & role permissions", desc: "Fine-grained access per team member" },
 ];
 
-const MODULE_OPTIONS: { value: ModulePreference; label: string; desc: string; recommended?: boolean }[] = [
-  { value: "crm", label: "CRM only", desc: "Customers, deals, quotes & invoicing — the sales side." },
-  { value: "crm_accounting", label: "CRM + Accounting", desc: "Adds the ledger, banking, reports and fixed assets." },
-  { value: "crm_payroll", label: "CRM + Payroll", desc: "Adds payroll, statutory deductions, loans & advances." },
-  { value: "all", label: "All of it", desc: "CRM, Accounting and Payroll together.", recommended: true },
-];
 
 export function WelcomeTrialClient({ orgName, trialDays, perStaffFeeKes }: { orgName: string; trialDays: number; perStaffFeeKes: number }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [selected, setSelected] = useState<ModulePreference | null>(null);
+  const [plan, setPlan] = useState<string | null>(null);
+  const selected = plan ? PREF_BY_PLAN[plan] ?? null : null;
   const [error, setError] = useState<string | null>(null);
 
   function finish(pref: ModulePreference | null) {
@@ -47,10 +51,9 @@ export function WelcomeTrialClient({ orgName, trialDays, perStaffFeeKes }: { org
     <div className="min-h-screen bg-[var(--color-ink-50)]">
       <div className="max-w-3xl mx-auto px-4 py-12 space-y-16">
         {/* Hero */}
-        <div className="relative pt-12 pb-8 text-center rounded-3xl overflow-hidden bg-gradient-to-b from-[var(--color-brand,#cfdc00)]/10 to-transparent">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full max-w-2xl bg-[var(--color-brand,#cfdc00)]/5 blur-3xl rounded-full" />
-          <div className="relative z-10 px-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 text-xs font-semibold rounded-full bg-[var(--color-brand,#cfdc00)]/10 text-[var(--color-accent-700)] mb-4">
+        <div className="pt-12 pb-2 text-center">
+          <div className="px-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 text-xs font-semibold rounded-full bg-[#cfdc00] text-[#1d1d1f] mb-4">
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
@@ -69,7 +72,7 @@ export function WelcomeTrialClient({ orgName, trialDays, perStaffFeeKes }: { org
         <div>
           <h2 className="text-2xl font-bold text-center text-[var(--color-ink-900)] tracking-tight">Everything's unlocked for your trial</h2>
           <p className="text-center text-[13.5px] text-[var(--color-ink-500)] mt-2 max-w-lg mx-auto">
-            No tiers, no locked features — try the whole system exactly as a paying org would use it.
+            Every module is open while you try it, exactly as it works for a paying business.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-8">
             {TRIAL_FEATURES.map((f) => (
@@ -85,42 +88,16 @@ export function WelcomeTrialClient({ orgName, trialDays, perStaffFeeKes }: { org
         </div>
 
         {/* What happens when it ends */}
-        <div className="card p-6">
-          <h2 className="text-[15px] font-bold text-[var(--color-ink-900)]">What happens when your trial ends</h2>
-          <p className="text-[13px] text-[var(--color-ink-500)] mt-2 leading-relaxed">
-            After {trialDays} days, access pauses — every page shows a single screen with our contact details until we reactivate your account. Reactivation is a one-time setup fee, agreed directly with us, after which you're billed KSh {perStaffFeeKes.toLocaleString("en-KE")} per seat per month (you plus every staff member you add) — covers hosting, backups, KRA compliance updates and support, and you can pay it in-app or have us record it for you. Nothing you enter during the trial is lost — it's all still there the moment you're reactivated.
-          </p>
-        </div>
+        <AfterTrialSteps trialDays={trialDays} perStaffFeeKes={perStaffFeeKes} />
 
         {/* Module preference */}
         <div>
-          <h2 className="text-2xl font-bold text-center text-[var(--color-ink-900)] tracking-tight">Which parts do you want, going forward?</h2>
+          <h2 className="text-2xl font-bold text-center text-[var(--color-ink-900)] tracking-tight">Which plan will you keep?</h2>
           <p className="text-center text-[13.5px] text-[var(--color-ink-500)] mt-2 max-w-lg mx-auto">
-            Not a limit on your trial — just tells us what to set you up with once you're ready to continue. You can change this any time.
+            Every module stays open during your trial. This just tells us what to set up when you continue. You can change it any time.
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-8">
-            {MODULE_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setSelected(opt.value)}
-                className={`text-left rounded-2xl border-2 p-5 transition-colors ${
-                  selected === opt.value
-                    ? "border-[var(--color-brand,#cfdc00)] bg-[var(--color-brand,#cfdc00)]/5"
-                    : "border-[var(--color-ink-200)] bg-white hover:border-[var(--color-ink-300)]"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <div className="text-[14px] font-semibold text-[var(--color-ink-900)]">{opt.label}</div>
-                  {opt.recommended && (
-                    <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-accent-700)] bg-[var(--color-brand,#cfdc00)]/10 rounded-full px-2 py-0.5">
-                      Recommended
-                    </span>
-                  )}
-                </div>
-                <div className="text-[12.5px] text-[var(--color-ink-500)] mt-1.5">{opt.desc}</div>
-              </button>
-            ))}
+          <div className="mt-8">
+            <PlanGrid value={plan} onChange={setPlan} />
           </div>
         </div>
 

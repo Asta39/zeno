@@ -43,7 +43,7 @@ export function PricingPlans({ packages, best }: { packages: PricingPackage[]; b
               className={`${s.btn} ${s.planBtn} ${p.key === best ? "" : s.planBtnGhost}`}
               onClick={() => setOpen(p)}
             >
-              Choose this
+              Request this plan
             </button>
           </article>
         ))}
@@ -106,7 +106,8 @@ function RequestForm({ pkg, onClose }: { pkg: PricingPackage; onClose: () => voi
           <>
             <h2 id="req-title">{pkg.label}</h2>
             <p>
-              KSh {fmt(pkg.amountCents)} one time. Leave your details and we&apos;ll call you to set it up.
+              KSh {fmt(pkg.amountCents)} one time. Nothing is charged now: leave your details, we call you to set it up, then
+              you pay by M-Pesa.
             </p>
             <form onSubmit={submit}>
               <label>

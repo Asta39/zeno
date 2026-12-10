@@ -27,7 +27,7 @@ type Row = { label: string; zeno: string; others: string };
 const ROWS: Row[] = [
   {
     label: "Pricing model",
-    zeno: "One-time setup fee + one-time fee per module, then a flat monthly fee per staff seat in KES.",
+    zeno: "One payment for the modules you pick (KSh 50,000 to KSh 100,000), then KSh 1,000 per staff member a month. All in KES, paid by M-Pesa.",
     others: "Tiered monthly subscriptions that climb with each plan, often billed in USD.",
   },
   {
