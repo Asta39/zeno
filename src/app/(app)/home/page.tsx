@@ -11,6 +11,7 @@ import { GlassStage, GlassStat, GlassBreakdown, GlassYearTotals, GlassMix, type 
 import { IncomeExpenseChart, TodoWidget, CalendarWidget } from "@/components/DashboardWidgets";
 import { TimeTrackingCard } from "@/components/TimeTrackingCard";
 import { YearInBooksBanner } from "@/components/year-in-books/YearInBooksBanner";
+import { canSeeOrgRecap } from "@/lib/year-in-books";
 import { getActiveShift } from "@/lib/time-tracking";
 import { AdminActivityRings, type RingMetric } from "@/components/AdminActivityRings";
 import { CountDonut } from "@/components/HomeDashboardCharts";
@@ -168,7 +169,7 @@ export default async function Dashboard({
           subtitle={new Date().toLocaleDateString("en-KE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
         />
 
-        <YearInBooksBanner orgId={o.id} />
+        <YearInBooksBanner orgId={o.id} showBusiness={!access || canSeeOrgRecap(access)} />
 
         {o.timeTrackingEnabled && (
           <TimeTrackingCard
