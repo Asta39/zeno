@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BG, startHeatField } from "./heat-field";
 import type { BigNumber, Rich, Slide, Story } from "./types";
 import "./year-in-books.css";
+import { renderShareCard } from "./share-card";
 
 /** **bold** → <b>. */
 function R({ t }: { t: Rich }) {
@@ -50,7 +51,7 @@ export function StoryPlayer({ story }: { story: Story }) {
   const [hide, setHide] = useState(true);
   const [opened, setOpened] = useState(false);
   const [reduce, setReduce] = useState(false);
-  const [sharing, setSharing] = useState(false);
+  const [sharing, setSharing] = useState<null | "download" | "share">(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fieldRef = useRef<ReturnType<typeof startHeatField>>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -141,25 +142,36 @@ export function StoryPlayer({ story }: { story: Story }) {
   useEffect(() => { addEventListener("resize", lay); return () => removeEventListener("resize", lay); }, [lay]);
 
   const cardHref = (k: number) => `${story.share.cardUrl}&card=${k}&hide=${hide ? 1 : 0}`;
+  /** The card as a PNG: drawn here from the live field; the server's plainer version if WebGL is missing. */
+  async function cardBlob(): Promise<Blob> {
+    const drawn = await renderShareCard({
+      card: cards[ci], index: ci, kicker: story.pill[0], footer: story.pill[1], hide, size: "story",
+    }).catch(() => null);
+    return drawn ?? (await fetch(cardHref(ci)).then((r) => r.blob()));
+  }
+  const fileName = () => `year-in-books-${ci + 1}.png`;
+  function save(blob: Blob) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName();
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  async function download() {
+    setSharing("download");
+    try { save(await cardBlob()); } finally { setSharing(null); }
+  }
   async function share() {
-    const url = cardHref(ci);
-    setSharing(true);
+    setSharing("share");
     try {
-      const blob = await fetch(url).then((r) => r.blob());
-      const file = new File([blob], "year-in-books.png", { type: "image/png" });
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: story.share.kicker });
-      } else {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "year-in-books.png";
-        a.click();
-        URL.revokeObjectURL(a.href);
-      }
+      const blob = await cardBlob();
+      const file = new File([blob], fileName(), { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: story.share.kicker });
+      else save(blob);
     } catch {
       // Cancelled share sheet: nothing to do.
     } finally {
-      setSharing(false);
+      setSharing(null);
     }
   }
 
@@ -282,8 +294,8 @@ export function StoryPlayer({ story }: { story: Story }) {
                 </div>
                 <div className="a" style={d(2)}>
                   <div className="yib-shareRow">
-                    <a className="yib-pill d" href={cardHref(ci)} download="year-in-books.png">Download</a>
-                    <button className="yib-pill w" onClick={share} disabled={sharing}>{sharing ? "Preparing…" : "Share this story"}</button>
+                    <button className="yib-pill d" onClick={download} disabled={!!sharing}>{sharing === "download" ? "Preparing…" : "Download"}</button>
+                    <button className="yib-pill w" onClick={share} disabled={!!sharing}>{sharing === "share" ? "Preparing…" : "Share this story"}</button>
                   </div>
                   {story.share.hideToggle && (
                     <button className={`yib-hideamt ${hide ? "on" : ""}`} onClick={() => setHide((h) => !h)} aria-pressed={hide}>
