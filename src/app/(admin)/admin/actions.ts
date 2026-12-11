@@ -461,7 +461,7 @@ export async function deactivateAnnouncementAction(id: number) {
 export async function toggleFeatureFlagAction(orgId: number, flag: string) {
   const user = await requireSuperAdmin();
 
-  const allowed = ["gateways", "sms", "payouts", "portal", "recurring", "payroll"];
+  const allowed = ["gateways", "sms", "payouts", "portal", "recurring", "payroll", "year_in_books"];
   if (!allowed.includes(flag)) return { error: "Unknown feature" };
 
   const { featureFlags } = await import("@/db");

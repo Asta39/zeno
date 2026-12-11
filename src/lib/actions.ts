@@ -84,7 +84,7 @@ function revalidatePath(path: string, type?: "page" | "layout") {
 
 import { getOrg } from "@/lib/org";
 import { notifyOrg } from "@/lib/notifications";
-import { logAudit } from "./audit";
+import { logAudit, logAuditMany } from "./audit";
 import { buildBalanceAdjustmentLines } from "./account-balance-adjustments";
 import {
   canApproveSpend,
@@ -615,6 +615,7 @@ async function _saveDocument(data: {
   saveAsTemplate?: boolean;
   createdByName?: string;
   createdByRole?: string;
+  createdByMemberId?: number | null;
   /** Credit notes only — the invoice this credit note is against, tagged
    *  for lineage (same field _createCreditNoteFromInvoice sets when it
    *  copies an invoice's lines wholesale) even when the credit note is
@@ -885,6 +886,7 @@ async function _saveDocument(data: {
           payoutAccountNumber: data.payoutAccountNumber ?? null,
           createdByName: data.createdByName,
           createdByRole: data.createdByRole,
+          createdByMemberId: data.createdByMemberId ?? null,
           createdAt: nowISO(),
         })
         .returning();
@@ -1973,6 +1975,7 @@ export async function saveDocument(data: Parameters<typeof _saveDocument>[0]) {
   if (!data.id && access) {
     data.createdByName = access.memberName;
     data.createdByRole = access.isOwner ? "owner" : access.role;
+    data.createdByMemberId = access.memberId;
   }
   const docId = await withOrg(() => _saveDocument(data), { requireWrite: true });
   const [saved] = await db.select({ number: documents.number }).from(documents).where(eq(documents.id, docId)).limit(1);
@@ -2453,10 +2456,15 @@ export async function setMoneyAccountOpeningBalanceAction(
   }, { requireWrite: true });
 }
 export async function categorizeTransaction(txnId: number, categoryAccountId: number) {
-  return withOrg(() => _categorizeTransaction(txnId, categoryAccountId));
+  const result = await withOrg(() => _categorizeTransaction(txnId, categoryAccountId));
+  await logAudit({ action: "categorize", module: "banking", recordId: txnId });
+  return result;
 }
 export async function bulkCategorizeTransactions(updates: { txnId: number; categoryAccountId: number }[]) {
-  return withOrg(() => _bulkCategorizeTransactions(updates));
+  const result = await withOrg(() => _bulkCategorizeTransactions(updates));
+  // One line per bank line, so a bulk run counts as the work it is.
+  await logAuditMany({ action: "categorize", module: "banking", recordIds: updates.map((u) => u.txnId) });
+  return result;
 }
 export async function createManualJournal(data: Parameters<typeof _createManualJournal>[0]) {
   const result = await withOrg(() => _createManualJournal(data));
@@ -2572,6 +2580,7 @@ async function _convertPoToBill(poId: number, lineQtys?: Record<number, number>)
       assignedMemberIds,
       createdByName: access?.memberName,
       createdByRole: access ? (access.isOwner ? "owner" : access.role) : undefined,
+      createdByMemberId: access?.memberId ?? null,
       lines: toBill.map(({ line: l, qty }) => ({
         itemId: l.itemId,
         description: l.description,

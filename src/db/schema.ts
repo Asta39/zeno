@@ -492,6 +492,8 @@ export const documents = pgTable("documents", {
   // Snapshot of who created the document — survives staff renames/removal, shown on the PDF as "Sales Agent".
   createdByName: text("created_by_name"),
   createdByRole: text("created_by_role"),
+  /** Member who created it (null = the org owner, or a document from before this column). Year in Books counts "customers you served" from it. */
+  createdByMemberId: integer("created_by_member_id"),
   createdAt: text("created_at").notNull(),
 }, (t) => ({
   orgTypeStatusIdx: index("idx_documents_org").on(t.orgId, t.type, t.status),
@@ -1659,4 +1661,19 @@ export const purchaseRequests = pgTable("purchase_requests", {
 }, (t) => ({
   statusIdx: index("idx_purchase_requests_status").on(t.status),
   createdIdx: index("idx_purchase_requests_created").on(t.createdAt),
+}));
+
+/** Year in Books: cached yearly recaps. One row per org recap and per person.
+ *  kind "org" uses subject "org"; kind "personal" uses the member id, or
+ *  "owner" for the org owner (who has no member row). The recap is JSON. */
+export const yearReviews = pgTable("year_reviews", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  kind: text("kind").notNull(), // org | personal
+  subject: text("subject").notNull(),
+  year: integer("year").notNull(),
+  recap: text("recap").notNull(),
+  computedAt: text("computed_at").notNull(),
+}, (t) => ({
+  orgKindSubjectYearUnique: uniqueIndex("idx_year_reviews_unique").on(t.orgId, t.kind, t.subject, t.year),
 }));

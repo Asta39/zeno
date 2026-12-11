@@ -10,6 +10,7 @@ import { PageHeader, StatusPill, TableCard, Th, Td } from "@/components/ui";
 import { GlassStage, GlassStat, GlassBreakdown, GlassYearTotals, GlassMix, type Trend } from "@/components/GlassWidgets";
 import { IncomeExpenseChart, TodoWidget, CalendarWidget } from "@/components/DashboardWidgets";
 import { TimeTrackingCard } from "@/components/TimeTrackingCard";
+import { YearInBooksBanner } from "@/components/year-in-books/YearInBooksBanner";
 import { getActiveShift } from "@/lib/time-tracking";
 import { AdminActivityRings, type RingMetric } from "@/components/AdminActivityRings";
 import { CountDonut } from "@/components/HomeDashboardCharts";
@@ -166,6 +167,8 @@ export default async function Dashboard({
           title={`Good ${greeting()}, ${o?.name ?? "there"}`}
           subtitle={new Date().toLocaleDateString("en-KE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
         />
+
+        <YearInBooksBanner orgId={o.id} />
 
         {o.timeTrackingEnabled && (
           <TimeTrackingCard

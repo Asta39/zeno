@@ -41,6 +41,28 @@ export async function logAudit(params: {
   }
 }
 
+/** Same as logAudit, for many records in one insert (bulk actions). */
+export async function logAuditMany(params: { action: string; module: AuditModule; recordIds: number[] }) {
+  if (params.recordIds.length === 0) return;
+  try {
+    const access = await getAccess();
+    if (!access) return;
+    const now = new Date().toISOString();
+    await db.insert(orgAuditLog).values(params.recordIds.map((recordId) => ({
+      orgId: access.orgId,
+      actorMemberId: access.memberId,
+      actorName: access.memberName,
+      actorRole: access.isOwner ? "owner" : access.role,
+      action: params.action,
+      module: params.module,
+      recordId,
+      createdAt: now,
+    })));
+  } catch (e) {
+    console.error("Audit log write failed:", e);
+  }
+}
+
 export interface AuditFilters {
   from?: string;
   to?: string;

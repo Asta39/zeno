@@ -10,6 +10,7 @@ const FEATURES: { flag: string; label: string }[] = [
   { flag: "portal", label: "Customer portal" },
   { flag: "recurring", label: "Recurring documents" },
   { flag: "payroll", label: "Payroll" },
+  { flag: "year_in_books", label: "Year in Books" },
 ];
 
 export function FeatureFlagToggles({ orgId, planFeatures, overrides }: {

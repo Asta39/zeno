@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requirePerm } from "@/lib/guard";
+import { yearInBooksEnabled } from "@/lib/year-in-books";
 import { PageHeader } from "@/components/ui";
 import { dashboardStats, monthlyIncomeExpense, businessRatios } from "@/lib/reports";
 import { fmtKES, todayISO } from "@/lib/money";
@@ -25,6 +26,7 @@ const reports = [
       { href: "/reports/pnl", icon: "dollar" as AppIconName, title: "Profit & Loss", body: "Income minus spending — did you make money?" },
       { href: "/reports/income-expense", icon: "trending-up" as AppIconName, title: "Income vs Expense", body: "Monthly breakdown over the last 12 months." },
       { href: "/reports/cash-flow", icon: "wallet" as AppIconName, title: "Cash Flow Statement", body: "Simplified cash movement grouped by activity." },
+      { href: "/year-in-books", icon: "sparkles" as AppIconName, title: "Year in Books", body: "Your year as a story: best month, top customers, how fast you got paid." },
     ],
   },
   {
@@ -49,7 +51,8 @@ const reports = [
 ];
 
 export default async function ReportsPage() {
-  await requirePerm("reports");
+  const access = await requirePerm("reports");
+  const yearInBooks = await yearInBooksEnabled(access.orgId);
 
   const today = todayISO();
   const [stats, incomeExpenseData, ratios] = await Promise.all([
@@ -134,7 +137,7 @@ export default async function ReportsPage() {
               <div key={g.group} className="mb-7">
                 <h2 className="text-[13px] font-semibold text-[var(--color-ink-600)] mb-3">{g.group}</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {g.items.map((r) => (
+                  {g.items.filter((r) => yearInBooks || r.href !== "/year-in-books").map((r) => (
                     <Link key={r.href} href={r.href}
                       className="card group flex items-start gap-3.5 px-5 py-4 transition-transform hover:-translate-y-0.5 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-500)]">
                       <AppIcon name={r.icon} size={34} />
