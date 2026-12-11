@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requirePerm } from "@/lib/guard";
-import { yearInBooksEnabled } from "@/lib/year-in-books";
+import { canSeeOrgRecap, yearInBooksEnabled } from "@/lib/year-in-books";
 import { PageHeader } from "@/components/ui";
 import { dashboardStats, monthlyIncomeExpense, businessRatios } from "@/lib/reports";
 import { fmtKES, todayISO } from "@/lib/money";
@@ -52,7 +52,7 @@ const reports = [
 
 export default async function ReportsPage() {
   const access = await requirePerm("reports");
-  const yearInBooks = await yearInBooksEnabled(access.orgId);
+  const yearInBooks = canSeeOrgRecap(access) && (await yearInBooksEnabled(access.orgId));
 
   const today = todayISO();
   const [stats, incomeExpenseData, ratios] = await Promise.all([

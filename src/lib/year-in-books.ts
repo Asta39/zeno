@@ -102,6 +102,11 @@ export async function yearInBooksEnabled(orgId: number): Promise<boolean> {
   return !!row;
 }
 
+/** The business recap is for the owner and admins. Everyone else gets their own year only. */
+export function canSeeOrgRecap(access: Pick<Access, "isOwner" | "role">): boolean {
+  return access.isOwner || access.role === "admin";
+}
+
 /** Which year a recap covers: the current year in December, otherwise last year. */
 export function recapYear(todayISO: string): number {
   const y = Number(todayISO.slice(0, 4));
