@@ -2,7 +2,7 @@ import { withOrg } from "@/lib/org";
 import { requirePerm } from "@/lib/guard";
 import { eq } from "drizzle-orm";
 import { getOrg } from "@/lib/org";
-import Link from "next/link";
+import { GlassTabs } from "@/components/GlassTabs";
 import { db, accounts, bankAccounts, items } from "@/db";
 import { accountBalances } from "@/lib/reports";
 import { PageHeader, PrimaryLink } from "@/components/ui";
@@ -44,32 +44,20 @@ export default async function AccountantPage() {
         action={<PrimaryLink href="/accountant/journals/new">+ Manual journal</PrimaryLink>}
       />
       <ExpenseClaimAccountBanner count={claimDrift.count} totalCents={claimDrift.totalCents} />
-      <div className="mb-4 flex flex-wrap gap-x-4 gap-y-2 text-[13px]">
-        <Link href="/accountant/journals" className="text-[var(--color-accent-600)] font-medium">
-          View journal entries →
-        </Link>
-        <Link href="/reports/trial-balance" className="text-[var(--color-accent-600)] font-medium">
-          Trial balance →
-        </Link>
-        <Link href="/accounting/period-lock" className="text-[var(--color-accent-600)] font-medium">
-          Lock books →
-        </Link>
-        <Link href="/accounting/drawings" className="text-[var(--color-accent-600)] font-medium">
-          Owner&apos;s drawings →
-        </Link>
-        <Link href="/recurring" className="text-[var(--color-accent-600)] font-medium">
-          Recurring templates →
-        </Link>
-        <Link href="/accountant/cost-centers" className="text-[var(--color-accent-600)] font-medium">
-          Cost centers →
-        </Link>
-        <Link href="/accountant/uncategorized" className="text-[var(--color-accent-600)] font-medium">
-          Uncategorized transactions →
-        </Link>
-        <Link href="/accounting/budgets" className="text-[var(--color-accent-600)] font-medium">
-          Budgets →
-        </Link>
-      </div>
+      <GlassTabs
+        label="Accountant sections"
+        tabs={[
+          { href: "/accountant", label: "Chart of accounts", icon: "folders", active: true },
+          { href: "/accountant/journals", label: "Journal entries", icon: "book" },
+          { href: "/reports/trial-balance", label: "Trial balance", icon: "chart-bar" },
+          { href: "/accounting/period-lock", label: "Lock books", icon: "lock" },
+          { href: "/accounting/drawings", label: "Owner's drawings", icon: "hand" },
+          { href: "/recurring", label: "Recurring", icon: "repeat" },
+          { href: "/accountant/cost-centers", label: "Cost centers", icon: "map-pin" },
+          { href: "/accountant/uncategorized", label: "Uncategorized", icon: "alert" },
+          { href: "/accounting/budgets", label: "Budgets", icon: "wallet" },
+        ]}
+      />
 
       <ChartOfAccountsClient accounts={all} balances={balMap} balanceAdjustable={balanceAdjustable} />
     </>

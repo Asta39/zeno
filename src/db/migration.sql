@@ -1185,3 +1185,20 @@ ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS suspended_from TEXT;
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'KES';
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS fx_rate DOUBLE PRECISION NOT NULL DEFAULT 1;
 ALTER TABLE document_lines ADD COLUMN IF NOT EXISTS fx_unit_price_cents BIGINT;
+
+-- Year in Books: who created a document, by member (null = owner or older rows).
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS created_by_member_id INTEGER;
+
+-- Year in Books: cached yearly recaps (org-wide and per person).
+CREATE TABLE IF NOT EXISTS year_reviews (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  kind TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  year INTEGER NOT NULL,
+  recap TEXT NOT NULL,
+  computed_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_year_reviews_unique ON year_reviews (org_id, kind, subject, year);
+ALTER TABLE year_reviews ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS idx_org_audit_log_actor ON org_audit_log (org_id, actor_member_id, created_at);

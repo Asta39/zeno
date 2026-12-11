@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Zeno · Your 2026 at Kilele Prints (personal recap mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --y: #CFDC00;            /* Zeno darker yellow */
+    --cream: #F4F1E6;
+    --olive: #5E6400;
+    --ink: #0B0B08;
+    --tc: var(--y);          /* text colour, set per slide */
+    --ease: cubic-bezier(.2,.8,.2,1);
+    --wide: "Unbounded", "Avenir Next", sans-serif;
+    --body: "Outfit", -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--ink); color: var(--tc); font-family: var(--body); overflow: hidden; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+
+  /* ---------- background: live heat-camera field (WebGL) + heavy grain ---------- */
+  #bg { position: fixed; inset: 0; width: 100%; height: 100%; display: block; filter: blur(6px) saturate(1.1); transform: scale(1.03); }
+  .nogl #bg { display: none; }
+  .nogl body, body.nogl { background:
+      radial-gradient(40% 30% at 75% 20%, #F6F8C8 0, #CFDC00 20%, #2E3300 55%, transparent 70%),
+      radial-gradient(60% 30% at 20% 100%, #F2A93B 0, #3A1605 50%, transparent 70%), var(--ink); }
+  /* keeps the words on near-black: darkens the text side of split slides */
+  .shade { position: fixed; inset: 0; z-index: 6; pointer-events: none; opacity: 0; transition: opacity 1.2s var(--ease);
+    background: linear-gradient(180deg, transparent 38%, rgba(8,8,6,.82) 58%, rgba(8,8,6,.9)); }
+  .shade.on { opacity: 1; }
+  @media (min-width: 900px) and (min-aspect-ratio: 5/4) { .shade { background: linear-gradient(90deg, transparent 34%, rgba(8,8,6,.8) 56%, rgba(8,8,6,.88)); } }
+  .grain { position: fixed; inset: -100%; pointer-events: none; z-index: 25; opacity: .9; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1.2 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    animation: grain .5s steps(5) infinite; }
+  .grain.two { opacity: .3; mix-blend-mode: screen; animation-duration: .7s; background-size: 180px; }   /* light specks, so grain shows on black too */
+  @keyframes grain { 0% { transform: translate(0,0) } 20% { transform: translate(-3%,2%) } 40% { transform: translate(2%,-4%) } 60% { transform: translate(-4%,-1%) } 80% { transform: translate(3%,3%) } 100% { transform: translate(0,0) } }
+
+  /* ---------- chrome ---------- */
+  .top { position: fixed; top: max(16px, 2.2vh); left: max(14px, 2vw); right: max(14px, 2vw); display: flex; align-items: center; justify-content: space-between; z-index: 30; }
+  .round { width: 46px; height: 46px; border-radius: 50%; border: 0; background: rgba(18,18,12,.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: #fff; display: grid; place-items: center; cursor: pointer; transition: transform .2s var(--ease), opacity .2s; }
+  .round:active { transform: scale(.92); }
+  .round:disabled { opacity: .3; cursor: default; }
+  .round svg { width: 22px; height: 22px; }
+  .np { display: flex; align-items: center; gap: 10px; padding: 11px 18px; border-radius: 999px; background: rgba(18,18,12,.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .np span { opacity: .75; font-weight: 400; }
+  .eq { display: flex; align-items: flex-end; gap: 2px; height: 13px; }
+  .eq i { width: 3px; background: var(--y); border-radius: 1px; animation: eq 1s ease-in-out infinite alternate; }
+  .eq i:nth-child(2) { animation-delay: -.4s; } .eq i:nth-child(3) { animation-delay: -.7s; }
+  .muted .eq i { animation-play-state: paused; }
+  @keyframes eq { from { height: 3px } to { height: 13px } }
+
+  .next { position: fixed; left: max(14px, 2.4vw); bottom: max(26px, 3.6vh); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; font-size: 13px; font-weight: 500; }
+  .next .round { width: 56px; height: 56px; }
+  .progress { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(12px, 1.6vh); width: min(60vw, 520px); height: 3px; border-radius: 3px; background: rgba(255,255,255,.18); z-index: 30; overflow: hidden; }
+  .progress i { display: block; height: 100%; width: 0; background: #fff; border-radius: 3px; transition: width .6s var(--ease); }
+  .keys { position: fixed; right: max(14px, 2.4vw); bottom: max(26px, 3.6vh); z-index: 30; color: rgba(255,255,255,.55); font-size: 12px; }
+  @media (max-width: 899px) { .keys { display: none; } }
+
+  /* ---------- slides ---------- */
+  .slide { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3.2vh; padding: 12vh 7vw 16vh; text-align: center;
+    opacity: 0; visibility: hidden; transform: translateY(9vh); transition: opacity .5s, transform .8s var(--ease), visibility 0s .8s; }
+  .slide.past { transform: translateY(-9vh); }
+  .slide.on { opacity: 1; visibility: visible; transform: none; transition: opacity .7s .15s, transform .9s .1s var(--ease), visibility 0s; }
+  .stage { position: relative; flex: none; width: min(84vw, 44vh); height: min(84vw, 44vh); container-type: size; }
+  .copy { max-width: 680px; }
+  .h { font-family: var(--wide); font-weight: 700; font-size: clamp(21px, 1.7vw + 1.5vh, 50px); letter-spacing: -.025em; line-height: 1.12; text-wrap: balance; }
+  .p { font-size: clamp(15px, .7vw + .9vh, 21px); line-height: 1.45; margin-top: 1.6vh; opacity: .95; text-wrap: balance; }
+  .p b { font-weight: 700; }
+  .copy { text-shadow: 0 0 28px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.4); }
+  .rank { list-style: none; margin-top: 2.4vh; display: inline-flex; flex-direction: column; gap: 1vh; text-align: left; }
+  .rank li { font-family: var(--wide); font-weight: 600; font-size: clamp(15px, .8vw + .9vh, 22px); letter-spacing: -.02em; display: grid; grid-template-columns: 2.2ch 1fr auto; gap: 1.2ch; align-items: baseline; }
+  .rank li b { font-family: var(--body); font-weight: 400; }
+  .rank li em { font-style: normal; font-family: var(--body); font-weight: 500; font-size: .8em; opacity: .7; }
+
+  /* phone: glow on top, words low. desktop: glow left, words right */
+  .slide.split { justify-content: flex-end; }
+  .slide.split:has(.stage) { justify-content: center; }
+  @media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+    .slide.split { flex-direction: row; justify-content: flex-end; text-align: left; gap: 7vw; padding: 12vh 9vw 14vh; }
+    .slide.split:has(.stage) { justify-content: center; }
+    .slide.split .stage { width: min(36vw, 56vh); height: min(36vw, 56vh); }
+    .slide.split .copy { max-width: min(50vw, 820px); }
+    .slide.split .h { font-size: clamp(26px, 2.3vw + 1vh, 58px); }
+    .slide.split .months { justify-content: flex-start; }
+  }
+  .months { justify-content: center; }
+  @media (min-width: 900px) and (min-aspect-ratio: 5/4) { .slide.split .months { justify-content: flex-start; } }
+
+  /* staged entrance */
+  .on .a { animation: rise .9s var(--ease) both; animation-delay: calc(var(--d, 0) * 120ms + 300ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(24px); filter: blur(8px); } }
+
+  /* ===== words carry the slides; the only art is made from the data ===== */
+  .kick { font-family: var(--body); font-weight: 600; font-size: clamp(16px, .8vw + 1vh, 24px); letter-spacing: -.01em; opacity: .9; }
+  .big { font-family: var(--wide); font-weight: 700; font-size: clamp(44px, 7vw + 1vh, 170px); letter-spacing: -.055em; line-height: .95; margin: 1.2vh 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .big.type { white-space: normal; font-size: clamp(36px, 3.6vw + 1vh, 92px); text-wrap: balance; }
+
+  .months { display: flex; align-items: flex-end; gap: clamp(6px, .6vw, 12px); margin: 1.4vh 0 .6vh; height: clamp(70px, 10vh, 120px); }
+  .months span { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; font: 600 clamp(11px, .5vw + .6vh, 15px)/1 var(--wide); opacity: .55; }
+  .months i { width: clamp(10px, 1vw, 18px); height: calc(var(--v) * (100% - 22px)); border-radius: 3px; background: currentColor; transform-origin: bottom; }
+  .on .months i { animation: grow 1s var(--ease) both; animation-delay: calc(var(--v) * 500ms + 500ms); }
+  @keyframes grow { from { transform: scaleY(0); } }
+  .months .peak { opacity: 1; }
+
+  .split3 { display: flex; gap: 1.4em; flex-wrap: wrap; font-size: clamp(14px, .6vw + .9vh, 19px); margin-top: .6vh; }
+  .split3 span { opacity: .65; } .split3 span:first-child { opacity: 1; }
+  .split3 b { font-family: var(--wide); }
+
+  .list { list-style: none; margin-top: 2.6vh; display: flex; flex-direction: column; gap: 1.3vh; text-align: left; }
+  .list li { display: grid; grid-template-columns: 1.6ch auto 1fr auto; gap: 0 14px; align-items: center; font-family: var(--wide); font-weight: 600; font-size: clamp(15px, .75vw + .9vh, 22px); letter-spacing: -.02em; }
+  .list li > b { font-family: var(--body); font-weight: 500; opacity: .7; }
+  .list li span { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+  .list em { font: 400 .68em var(--body); letter-spacing: 0; opacity: .7; font-style: normal; margin-top: 2px; }
+  .list strong { font-family: var(--body); font-weight: 600; font-size: .8em; opacity: .85; padding-left: 10px; }
+  /* cover tile: like a playlist cover, drawn from the name, so every company gets its own */
+  @media (max-width: 899px) { .list li { gap: 0 10px; } .copy { width: 100%; max-width: 480px; } }
+  .cv { position: relative; width: clamp(44px, 3.4vw + 1vh, 72px); aspect-ratio: 1; border-radius: 6px; overflow: hidden; display: grid; place-items: end start; padding: 7%;
+    background: radial-gradient(120% 90% at 85% 10%, var(--c1), var(--c2) 70%); color: #0B0B08; font: 700 normal clamp(14px, 1vw + .6vh, 22px)/1 var(--wide); letter-spacing: -.04em;
+    box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+  .cv::after { content: ""; position: absolute; inset: 0; mix-blend-mode: overlay; opacity: .55; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1.2 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+
+  .pct { list-style: none; margin-top: 1.6vh; display: grid; grid-template-columns: max-content 1fr; column-gap: .6em; align-items: baseline; text-align: left; font-size: clamp(16px, .8vw + .9vh, 24px); }
+  .pct li { display: contents; }
+  .on .pct li > * { animation: rise .9s var(--ease) both; animation-delay: calc(var(--d, 0) * 120ms + 300ms); }   /* li has no box, so its children animate */
+  .pct li b { font-family: var(--wide); font-weight: 700; letter-spacing: -.05em; font-size: 2em; line-height: 1.1; text-align: right; }
+  .pct li span { font-weight: 500; }
+  .pct li:first-child b { font-size: 4em; line-height: 1; }
+  .pct li:first-child span { font-size: 1.3em; font-weight: 600; }
+  .pct li:not(:first-child) b, .pct li:not(:first-child) span { opacity: .78; }
+
+  /* work style: the answer starts blurred and sharpens on tap */
+  .reveal { cursor: pointer; filter: blur(22px); opacity: .7; transition: filter 1.4s var(--ease), opacity 1s; outline: none; }
+  .opened .reveal { filter: none; opacity: 1; }
+  .why { display: none; }
+  .opened .why { display: block; animation: rise .9s var(--ease) .5s both; }
+  .opened .hint { display: none; }
+  .counts { margin-top: 2vh; justify-content: center; }
+  @media (min-width: 900px) and (min-aspect-ratio: 5/4) { .counts { justify-content: start; } }
+  .counts li:first-child b { font-size: 2.6em; }
+  .safe { margin-top: 12px; font-size: 13px; color: rgba(255,255,255,.7); text-align: center; }
+
+  /* share carousel */
+  .car { position: relative; width: 100%; max-width: 1100px; overflow: visible; }
+  .track { display: flex; gap: 22px; transition: transform .7s var(--ease); }
+  .sc { flex: none; width: min(70vw, 300px, 30vh); aspect-ratio: 9 / 14; border-radius: 22px; position: relative; overflow: hidden; padding: 22px; display: flex; flex-direction: column; text-align: left; color: var(--y); transition: opacity .5s, transform .5s var(--ease); background: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .sc:not(.cur) { opacity: .45; transform: scale(.92); }
+  .sc::before { content: ""; position: absolute; inset: 0; background: var(--g); filter: blur(14px); transform: scale(1.2); }
+  .sc::after { content: ""; position: absolute; inset: 0; opacity: .5; mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+  .sc > * { position: relative; z-index: 1; }
+  .sc .k { font-size: 13px; font-weight: 600; opacity: .9; }
+  .sc .t { font-family: var(--wide); font-weight: 700; font-size: clamp(18px, 2.4vh, 24px); letter-spacing: -.03em; line-height: 1.1; margin-top: 4px; }
+  .sc ul { list-style: none; margin-top: auto; display: flex; flex-direction: column; gap: 7px; font-size: 13px; }
+  .sc li { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid rgba(207,220,0,.25); padding-top: 7px; }
+  .sc li b { font-family: var(--wide); font-weight: 600; font-size: 13px; }
+  .sc .ft { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+  .sc .ft i { width: 24px; height: 24px; border-radius: 50%; background: var(--y); color: var(--ink); display: grid; place-items: center; font-style: normal; font-family: var(--wide); font-size: 11px; }
+  .dots { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.3); cursor: pointer; transition: background .3s, transform .3s; }
+  .dots i.cur { background: #fff; transform: scale(1.2); }
+  .shareRow { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 2.4vh; flex-wrap: wrap; }
+  .pill { border: 0; border-radius: 999px; padding: 13px 26px; font: 700 15px var(--body); cursor: pointer; transition: transform .2s var(--ease); }
+  .pill:active { transform: scale(.96); }
+  .pill.w { background: var(--cream); color: #111; } .pill.d { background: rgba(18,18,12,.7); color: #fff; backdrop-filter: blur(10px); }
+  .hideamt { display: flex; align-items: center; gap: 8px; font-size: 13px; color: rgba(255,255,255,.75); cursor: pointer; margin-top: 12px; justify-content: center; }
+  .sw { width: 34px; height: 20px; border-radius: 999px; background: #333; position: relative; transition: background .2s; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .25s var(--ease); }
+  .hideamt.on .sw { background: var(--y); } .hideamt.on .sw::after { transform: translateX(14px); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .grain { animation: none; }
+    .on .a, .on .pack { animation: fade .4s both !important; }
+    @keyframes fade { from { opacity: 0; } }
+  }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="shade" id="shade"></div>
+<div class="grain"></div><div class="grain two"></div>
+
+<div class="top">
+  <button class="round" id="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
+  <div class="np"><span class="eq"><i></i><i></i><i></i></span>Wanjiru <span>· 2026 at Kilele Prints</span></div>
+  <button class="round" id="sound" aria-label="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path id="waves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" stroke-linecap="round"/></svg></button>
+</div>
+
+<!-- Personal recap: no money anywhere. Counts, times, days and names only. -->
+
+<!-- 1 · Intro -->
+<section class="slide" data-bg="0">
+  <div class="copy" style="max-width:min(64vw,560px)">
+    <p class="p a" style="--d:0; margin:0 0 1.6vh">Wanjiru Kamau · Kilele Prints</p>
+    <h1 class="h a" style="--d:1">Wanjiru, here's your 2026</h1>
+    <p class="p a" style="--d:3">No money in this one. Just you, your work and your year.</p>
+  </div>
+</section>
+
+<!-- 2 · Showing up: active days, by month -->
+<section class="slide split" data-bg="1">
+  <div class="copy">
+    <p class="kick a" style="--d:0">You showed up in Zeno on</p>
+    <div class="big a" style="--d:1"><span class="num" data-to="214">214</span> days</div>
+    <div class="months a" style="--d:2" aria-label="Days active per month, November most"><span style="--v:0.7"><i></i>J</span><span style="--v:0.8"><i></i>F</span><span style="--v:0.85"><i></i>M</span><span style="--v:0.6"><i></i>A</span><span style="--v:0.85"><i></i>M</span><span style="--v:0.8"><i></i>J</span><span style="--v:0.85"><i></i>J</span><span style="--v:0.75"><i></i>A</span><span style="--v:0.85"><i></i>S</span><span style="--v:0.9"><i></i>O</span><span class="peak" style="--v:1"><i></i>N</span><span style="--v:0.55"><i></i>D</span></div>
+    <p class="p a" style="--d:3">That's <b>9 in 10</b> working days. November was your busiest month.</p>
+  </div>
+</section>
+
+<!-- 3 · Things done: counts as the list -->
+<section class="slide split" data-bg="2">
+  <div class="copy">
+    <p class="kick a" style="--d:0">This year you got</p>
+    <div class="big a" style="--d:1"><span class="num" data-to="2140" data-sep="1">2,140</span></div>
+    <p class="kick a" style="--d:2">things done, including</p>
+    <ol class="pct counts">
+      <li class="a" style="--d:3"><b>612</b><span>invoices raised</span></li>
+      <li class="a" style="--d:4"><b>388</b><span>bank lines matched</span></li>
+      <li class="a" style="--d:5"><b>240</b><span>bills recorded</span></li>
+      <li class="a" style="--d:6"><b>196</b><span>payments logged</span></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 4 · Your corner: the parts of Zeno you used most -->
+<section class="slide split" data-bg="3">
+  <div class="copy">
+    <h2 class="h a" style="--d:0">You lived in Invoices</h2>
+    <ol class="list">
+      <li class="a" style="--d:1"><b>1</b><i class="cv" style="--c1:#CFDC00;--c2:#5E6400">IN</i><span>Invoices<em>612 things done</em></span><strong>29%</strong></li>
+      <li class="a" style="--d:2"><b>2</b><i class="cv" style="--c1:#1E7468;--c2:#0D2A30">BK</i><span>Banking<em>402 things done</em></span><strong>19%</strong></li>
+      <li class="a" style="--d:3"><b>3</b><i class="cv" style="--c1:#F2A93B;--c2:#6A2A08">BL</i><span>Bills<em>240 things done</em></span><strong>11%</strong></li>
+      <li class="a" style="--d:4"><b>4</b><i class="cv" style="--c1:#3F8F2E;--c2:#123020">CU</i><span>Customers<em>221 things done</em></span><strong>10%</strong></li>
+      <li class="a" style="--d:5"><b>5</b><i class="cv" style="--c1:#F4F1E6;--c2:#8A9400">QT</i><span>Quotes<em>164 things done</em></span><strong>8%</strong></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 5 · Your rhythm: power hour and weekday -->
+<section class="slide split" data-bg="4">
+  <div class="copy">
+    <p class="kick a" style="--d:0">Your power hour was</p>
+    <div class="big a" style="--d:1">10am</div>
+    <div class="months a" style="--d:2" aria-label="Your work by weekday, Tuesday most"><span style="--v:0.82"><i></i>M</span><span class="peak" style="--v:1"><i></i>T</span><span style="--v:0.78"><i></i>W</span><span style="--v:0.74"><i></i>T</span><span style="--v:0.66"><i></i>F</span><span style="--v:0.18"><i></i>S</span><span style="--v:0.04"><i></i>S</span></div>
+    <p class="p a" style="--d:3"><b>Tuesdays</b> were yours: 21% of everything you did.</p>
+  </div>
+</section>
+
+<!-- 6 · Streak -->
+<section class="slide split" data-bg="5">
+  <div class="copy">
+    <p class="kick a" style="--d:0">Your longest run</p>
+    <div class="big a" style="--d:1"><span class="num" data-to="23">23</span> days</div>
+    <p class="kick a" style="--d:2">in a row, without a gap</p>
+    <p class="p a" style="--d:3">From <b>3 March</b> to <b>2 April</b>, counting working days.</p>
+  </div>
+</section>
+
+<!-- 7 · Customers you served (names, never amounts) -->
+<section class="slide split" data-bg="6">
+  <div class="copy">
+    <div class="big a" style="--d:1"><span class="num" data-to="41">41</span> customers</div>
+    <p class="kick a" style="--d:2">got an invoice from you</p>
+    <p class="p a" style="--d:3">You worked with <b>Upendo Sacco</b> most: <b>38</b> invoices.</p>
+  </div>
+</section>
+
+<!-- 8 · On the clock -->
+<section class="slide split" data-bg="7">
+  <div class="copy">
+    <div class="big a" style="--d:1"><span class="num" data-to="1612" data-sep="1">1,612</span> hours</div>
+    <p class="kick a" style="--d:2">clocked in this year</p>
+    <p class="p a" style="--d:3">Earliest start: <b>6:52am</b> on 14 November.</p>
+  </div>
+</section>
+
+<!-- 9 · Asked Zeno -->
+<section class="slide split" data-bg="8">
+  <div class="copy">
+    <p class="kick a" style="--d:0">You asked Zeno</p>
+    <div class="big a" style="--d:1"><span class="num" data-to="186">186</span> questions</div>
+    <p class="p a" style="--d:3">Your most asked: <b>"Who hasn't paid yet?"</b></p>
+  </div>
+</section>
+
+<!-- 10 · Time off (skipped if none; never on the share card) -->
+<section class="slide split" data-bg="9">
+  <div class="copy">
+    <p class="kick a" style="--d:0">You took</p>
+    <div class="big a" style="--d:1"><span class="num" data-to="18">18</span> days off</div>
+    <p class="kick a" style="--d:2">Rest counts.</p>
+    <p class="p a" style="--d:3">Your longest break: <b>9 days</b> in August.</p>
+  </div>
+</section>
+
+<!-- 11 · Work style: a word reveal, no art -->
+<section class="slide split" data-bg="10" id="packSlide">
+  <div class="copy">
+    <div class="a" style="--d:0"><p class="kick">Your work style</p></div>
+    <div class="a" style="--d:1"><div class="big type reveal" id="pack" role="button" tabindex="0" aria-label="Reveal your work style">The Early Bird</div></div>
+    <div class="a" style="--d:2"><p class="p hint">Tap to reveal</p><p class="p why">More than half of what you did happened <b>before 9am</b>. The day's books were done before most people's first chai.</p></div>
+  </div>
+</section>
+
+<!-- 12 · Share -->
+<section class="slide" data-bg="11" style="gap:2vh; padding-top:10vh">
+  <h2 class="h a" style="--d:0">Share your year</h2>
+  <div class="car a" style="--d:1">
+    <div class="track" id="track">
+      <div class="sc" style="--g: radial-gradient(60% 40% at 85% 8%, #F6F8C8 0, #CFDC00 22%, #5E6400 45%, transparent 70%), radial-gradient(70% 45% at 0% 100%, #F2A93B 0, #6A2A08 35%, transparent 65%)">
+        <div class="k">Wanjiru · Kilele Prints</div><div class="t">My 2026<br>at work</div>
+        <ul><li>Days in Zeno <b>214</b></li><li>Things done <b>2,140</b></li><li>Customers served <b>41</b></li><li>Power hour <b>10am</b></li><li>Longest run <b>23 days</b></li></ul>
+        <div class="ft"><i>Z</i>ZENOBOOKS.CO.KE/YEAR</div>
+      </div>
+      <div class="sc" style="--g: radial-gradient(70% 45% at 50% 0%, #F2FFD8 0, #CFDC00 18%, #3F8F2E 40%, #123020 60%, transparent 75%)">
+        <div class="k">Wanjiru · Kilele Prints</div><div class="t">Where I<br>lived</div>
+        <ul><li>1 <b>Invoices</b></li><li>2 <b>Banking</b></li><li>3 <b>Bills</b></li><li>4 <b>Customers</b></li><li>5 <b>Quotes</b></li></ul>
+        <div class="ft"><i>Z</i>ZENOBOOKS.CO.KE/YEAR</div>
+      </div>
+      <div class="sc" style="--g: radial-gradient(55% 40% at 50% 38%, #FFF0C2 0, #F2A93B 20%, #B8501A 38%, #3A1605 55%, transparent 72%)">
+        <div class="k">Wanjiru · Kilele Prints</div><div class="t">My work<br>style</div>
+        <div class="t" style="font-size:clamp(26px,3.6vh,36px); margin-top:auto">The Early Bird</div>
+        <ul style="margin-top:12px"><li>Before 9am <b>54%</b></li><li>Earliest start <b>6:52am</b></li></ul>
+        <div class="ft"><i>Z</i>ZENOBOOKS.CO.KE/YEAR</div>
+      </div>
+    </div>
+    <div class="dots" id="dots"><i></i><i></i><i></i></div>
+  </div>
+  <div class="a" style="--d:2">
+    <div class="shareRow"><button class="pill d">Download</button><button class="pill w">Share this story</button></div>
+    <p class="safe">There are no amounts in your recap, so it's safe to share. Only you can see it.</p>
+  </div>
+</section>
+
+<div class="next"><span id="nextLbl">Next</span><button class="round" id="nextBtn" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path id="nextIcon" d="M12 5v14M18 13l-6 6-6-6"/></svg></button></div>
+<div class="progress"><i id="prog"></i></div>
+<div class="keys">↑ ↓ or scroll to move</div>
+
+<script>
+/* =========================================================
+   Background: one WebGL shader, three shapes it morphs between
+   (heat blobs, glowing doorway, rising plume). Each slide sets a
+   target; the live values ease toward it, so motion never stops
+   and never cuts.
+   ========================================================= */
+const RAMPS = {
+  // top stops stay coloured, never near-white, so nothing glares
+  yellow: ['#0A0A07', '#22260A', '#5F6600', '#A8B300', '#D2DC4A'],
+  amber:  ['#0C0806', '#2A1105', '#7A3510', '#C07A26', '#E0A85A'],
+  lime:   ['#070A07', '#0D2418', '#285E20', '#8FA300', '#C4D24A'],
+  teal:   ['#06090B', '#0A1F24', '#14514A', '#7F9100', '#B9C64E'],
+};
+// w = [blobs, doorway, plume, intensity], p = [blob x, blob y, doorway half-width, half-height], tc = text colour
+const BG = [
+  { ramp: 'amber',  w: [0, 1, 0, .95],    p: [.5, .85, .2, .36], tc: '#CFDC00' }, // intro doorway
+  { ramp: 'yellow', w: [1, 0, 0, .95],    p: [.22, .78, .2, .3],  tc: '#CFDC00' }, // showing up
+  { ramp: 'lime',   w: [0, 0, 1, 1],      p: [.5, .5, .2, .3],    tc: '#E9F27A' }, // things done
+  { ramp: 'teal',   w: [1, 0, .2, .75],   p: [.22, .3, .2, .3],   tc: '#CFDC00' }, // your corner
+  { ramp: 'amber',  w: [.9, 0, 0, .8],    p: [.26, .95, .2, .3],  tc: '#F6E27A' }, // rhythm
+  { ramp: 'teal',   w: [0, .9, 0, .9],    p: [.27, .5, .3, .3],   tc: '#CFDC00' }, // streak
+  { ramp: 'lime',   w: [1, 0, .2, .9],    p: [.1, .35, .2, .3],   tc: '#CFDC00' }, // customers served
+  { ramp: 'yellow', w: [.9, 0, 0, .85],   p: [.27, .98, .2, .3],  tc: '#CFDC00' }, // on the clock
+  { ramp: 'teal',   w: [.6, 0, .35, .6],  p: [.12, .9, .2, .3],   tc: '#CFDC00' }, // asked Zeno
+  { ramp: 'amber',  w: [0, 0, 1, .95],    p: [.5, .5, .2, .3],    tc: '#F6E27A' }, // time off
+  { ramp: 'teal',   w: [.7, 0, .5, .95],  p: [.27, .2, .2, .3],   tc: '#CFDC00' }, // work style
+  { ramp: 'yellow', w: [.5, 0, .3, .6],   p: [.85, .85, .2, .3],  tc: '#CFDC00' }, // share
+];
+const hex = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255);
+
+const canvas = document.getElementById('bg');
+const gl = canvas.getContext('webgl', { antialias: false, alpha: false });
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cur = null, tgt = null;
+
+const FRAG = `
+precision highp float;
+uniform vec2 R; uniform float T;
+uniform vec4 W; uniform vec4 P; uniform float F;
+uniform vec3 C0, C1, C2, C3, C4;
+float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.-2.*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), u.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), u.x), u.y); }
+float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a*noise(p); p = p*2.03 + vec2(1.7, 9.2); a *= .5; } return v; }
+vec3 ramp(float v){ v = clamp(v, 0., 1.);
+  vec3 c = mix(C0, C1, smoothstep(.0, .26, v)); c = mix(c, C2, smoothstep(.2, .48, v));
+  c = mix(c, C3, smoothstep(.42, .72, v)); c = mix(c, C4, smoothstep(.7, 1., v)); return c; }
+void main(){
+  vec2 uv = gl_FragCoord.xy / R; float asp = R.x / R.y;
+  vec2 p = (uv - .5) * vec2(asp, 1.);
+  float t = T * .12;
+  vec2 q = vec2(fbm(p*1.4 + vec2(t, -t*.7)), fbm(p*1.4 + vec2(-t*.8, t) + 5.2));
+  vec2 w = p + .42*(q - .5);
+  // heat blobs orbiting a centre
+  vec2 c0 = (P.xy - .5) * vec2(asp, 1.);
+  float b = 0.;
+  for (int i = 0; i < 5; i++){ float fi = float(i);
+    vec2 c = c0 + vec2(sin(t*2.1*(1.+fi*.27) + fi*2.4)*asp*.32, cos(t*1.7*(1.+fi*.19) + fi*1.3)*.3);
+    vec2 d = (w - c) * vec2(1., 1.5 + .3*sin(fi));
+    b += exp(-dot(d, d) * (5. + fi*3.)) * (1. - fi*.13); }
+  // glowing doorway (rounded pill)
+  vec2 hs = P.zw; float r = min(hs.x, hs.y);
+  vec2 pw = p - c0 + .08*(q - .5);      // the doorway keeps its shape, only breathes a little
+  vec2 dq = abs(pw) - (hs - r);
+  float sd = length(max(dq, 0.)) + min(max(dq.x, dq.y), 0.) - r;
+  float outside = smoothstep(-.004, .012, sd);
+  float field = fbm(w*2.6 + vec2(t*1.6, -t));
+  float ring = outside * (exp(-sd * 24.) * .92 + smoothstep(.07, .24, sd) * smoothstep(.75, .3, sd) * (.15 + .85*field) * .95);
+  ring += exp(-abs(sd) * 90.) * .55;
+  // plume rising from the bottom
+  float y = mix(w.y + .5, .5 - w.y, F);
+  float pl = smoothstep(.5, 0., y + .14*sin(w.x*2.6 + t*3.) + .2*(fbm(w*2.2 + vec2(t*1.5, 0.)) - .5));
+  pl *= .45 + .9*fbm(vec2(w.x*2.2 - t*1.4, w.y*5.5 + t*.6));
+  float f = (W.x*b + W.y*ring + W.z*pl) * W.w;
+  f += .035*sin(f*26.);            // faint contour rings, like a heat camera
+  vec3 col = ramp(f * .82);
+  col *= .86 - .5*length(uv - .5);   // lower exposure, darker edges
+  gl_FragColor = vec4(col, 1.);
+}`;
+const VERT = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
+
+let U = {};
+if (gl) {
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ['R', 'T', 'W', 'P', 'F', 'C0', 'C1', 'C2', 'C3', 'C4']) U[n] = gl.getUniformLocation(prog, n);
+} else document.body.classList.add('nogl');
+
+// The bright parts sit behind the object, so words land on dark: left of the screen on desktop, top on a phone.
+function targetFor(k) {
+  const b = BG[k], p = b.p.slice(), asp = innerWidth / innerHeight;
+  const wide = innerWidth >= 900 && asp >= 1.25, split = slides[i].classList.contains('split');
+  let f = 0;
+  if (split && !wide) { p[0] = .5; p[1] = Math.max(p[1], .74); f = 1; }
+  p[2] = Math.min(p[2], asp * .4);
+  const w = b.w.slice(); w[3] *= .8;
+  return { w, p, f, c: RAMPS[b.ramp].map(hex) };
+}
+function resize() {
+  const s = 0.45 * Math.min(devicePixelRatio || 1, 2);   // soft, cheap: the blur hides the low resolution
+  canvas.width = Math.round(innerWidth * s); canvas.height = Math.round(innerHeight * s);
+  if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
+  if (cur) tgt = targetFor(+slides[i].dataset.bg);
+}
+addEventListener('resize', resize); resize();
+
+let T = Math.random() * 100, last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  T += dt * (reduce ? .15 : 1);
+  if (gl && cur) {
+    const k = 1 - Math.exp(-dt * 1.8);
+    for (let i = 0; i < 4; i++) { cur.w[i] += (tgt.w[i] - cur.w[i]) * k; cur.p[i] += (tgt.p[i] - cur.p[i]) * k; }
+    cur.f += (tgt.f - cur.f) * k; gl.uniform1f(U.F, cur.f);
+    cur.c.forEach((c, j) => { for (let i = 0; i < 3; i++) c[i] += (tgt.c[j][i] - c[i]) * k; });
+    gl.uniform2f(U.R, canvas.width, canvas.height); gl.uniform1f(U.T, T);
+    gl.uniform4fv(U.W, cur.w); gl.uniform4fv(U.P, cur.p);
+    cur.c.forEach((c, j) => gl.uniform3fv(U['C' + j], c));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ================= objects ================= */
+// numbers count up when their slide opens
+function countUp(sl) {
+  sl.querySelectorAll('.num').forEach((el) => {
+    const to = +el.dataset.to, dp = +(el.dataset.dp || 0), sep = el.dataset.sep;
+    const fmt = (v) => sep ? Math.round(v).toLocaleString('en-KE') : v.toFixed(dp);
+    if (reduce) { el.textContent = fmt(to); return; }
+    const t0 = performance.now() + 450, dur = 1300;
+    const tick = (now) => { const t = Math.min(1, Math.max(0, (now - t0) / dur)); el.textContent = fmt(to * (1 - Math.pow(1 - t, 4))); if (t < 1) requestAnimationFrame(tick); };
+    el.textContent = fmt(0); requestAnimationFrame(tick);
+  });
+}
+
+// pack
+const packSlide = document.getElementById('packSlide');
+let packTimer = null;
+const reveal = document.getElementById('pack');
+reveal.onclick = (e) => { e.stopPropagation(); packSlide.classList.add('opened'); };
+reveal.onkeydown = (e) => { if (e.key === 'Enter') { e.stopPropagation(); packSlide.classList.add('opened'); } };
+
+// carousel
+let ci = 0;
+const track = document.getElementById('track'), dots = [...document.querySelectorAll('#dots i')], cards = [...track.children];
+function lay() {
+  const w = cards[0].getBoundingClientRect().width + 22, car = track.parentElement.getBoundingClientRect().width;
+  track.style.transform = `translateX(${car / 2 - w / 2 - ci * w + 11}px)`;
+  cards.forEach((c, k) => c.classList.toggle('cur', k === ci)); dots.forEach((d, k) => d.classList.toggle('cur', k === ci));
+}
+dots.forEach((d, k) => d.onclick = () => { ci = k; lay(); });
+cards.forEach((c, k) => c.onclick = () => { ci = k; lay(); });
+addEventListener('resize', lay);
+
+// sound (mock)
+document.getElementById('sound').onclick = () => { document.body.classList.toggle('muted'); document.getElementById('waves').style.display = document.body.classList.contains('muted') ? 'none' : ''; };
+
+/* ================= navigation ================= */
+const slides = [...document.querySelectorAll('.slide')];
+let i = 0;
+function go(n) {
+  n = Math.max(0, Math.min(slides.length - 1, n));
+  i = n;
+  slides.forEach((s, k) => { s.classList.toggle('on', k === i); s.classList.toggle('past', k < i); });
+  const b = BG[+slides[i].dataset.bg];
+  tgt = targetFor(+slides[i].dataset.bg);
+  if (!cur) { cur = targetFor(+slides[i].dataset.bg); cur.c = cur.c.map((c) => c.slice()); }
+  document.documentElement.style.setProperty('--tc', b.tc);
+  document.getElementById('shade').classList.toggle('on', slides[i].classList.contains('split'));
+  document.getElementById('prog').style.width = ((i + 1) / slides.length * 100) + '%';
+  document.getElementById('back').disabled = i === 0;
+  const last = i === slides.length - 1;
+  document.getElementById('nextLbl').textContent = last ? 'Again' : 'Next';
+  document.getElementById('nextIcon').setAttribute('d', last ? 'M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4' : 'M12 5v14M18 13l-6 6-6-6');
+  // per-slide moments
+  countUp(slides[i]);
+  clearTimeout(packTimer); packSlide.classList.remove('opened');
+  if (slides[i] === packSlide) packTimer = setTimeout(() => packSlide.classList.add('opened'), 2600);
+  if (last) { ci = 0; requestAnimationFrame(lay); }
+}
+document.getElementById('nextBtn').onclick = () => go(i === slides.length - 1 ? 0 : i + 1);
+document.getElementById('back').onclick = () => go(i - 1);
+addEventListener('keydown', (e) => {
+  const lastSlide = i === slides.length - 1;
+  if (lastSlide && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { ci = Math.max(0, Math.min(2, ci + (e.key === 'ArrowRight' ? 1 : -1))); lay(); return; }
+  if (['ArrowDown', 'ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); go(i + 1); }
+  if (['ArrowUp', 'ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(i - 1); }
+});
+let wheelLock = 0, acc = 0;
+addEventListener('wheel', (e) => {
+  const now = performance.now(); if (now < wheelLock) return;
+  acc += e.deltaY; if (Math.abs(acc) > 60) { go(i + Math.sign(acc)); acc = 0; wheelLock = now + 900; }
+}, { passive: true });
+let ts = null;
+addEventListener('touchstart', (e) => { ts = [e.touches[0].clientX, e.touches[0].clientY, e.target]; }, { passive: true });
+addEventListener('touchend', (e) => {
+  if (!ts) return;
+  const dx = e.changedTouches[0].clientX - ts[0], dy = e.changedTouches[0].clientY - ts[1];
+  const horiz = Math.abs(dx) > Math.abs(dy);
+  if (horiz && Math.abs(dx) > 50) {
+    if (ts[2].closest && ts[2].closest('.car')) { ci = Math.max(0, Math.min(2, ci + (dx < 0 ? 1 : -1))); lay(); }
+    else go(i + (dx < 0 ? 1 : -1));
+  } else if (!horiz && Math.abs(dy) > 50) go(i + (dy < 0 ? 1 : -1));
+  ts = null;
+});
+
+go(0);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
