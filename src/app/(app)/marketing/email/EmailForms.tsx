@@ -8,7 +8,7 @@ import {
   type EmailCampaignInput,
 } from "@/lib/email-actions";
 import { MERGE_FIELDS, applyMerge, textToHtml } from "@/lib/email-marketing";
-import { field, labelCls, primaryBtn, quietBtn } from "../social/shared";
+import { field, labelCls, primaryBtn, quietBtn } from "../social/styles";
 
 type Opt = { id: number; name: string };
 

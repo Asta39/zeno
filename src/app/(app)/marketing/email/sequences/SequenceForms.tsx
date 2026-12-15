@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { saveSequenceAction, setSequenceActiveAction, deleteSequenceAction, stopEnrollmentAction, type SequenceInput } from "@/lib/sequence-actions";
 import { SEQUENCE_TRIGGERS, MAX_STEPS, SMS_MAX, triggerOf, type StepInput } from "@/lib/sequences";
 import { MERGE_FIELDS } from "@/lib/email-marketing";
-import { field, labelCls, primaryBtn, quietBtn } from "../../social/shared";
+import { field, labelCls, primaryBtn, quietBtn } from "../../social/styles";
 
 type Opt = { id: number; name: string };
 

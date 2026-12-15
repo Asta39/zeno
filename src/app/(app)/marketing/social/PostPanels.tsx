@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { movePostAction, markPostedAction, savePostMetricsAction, duplicatePostAction, deletePostAction, type MetricsInput } from "@/lib/social-actions";
 import { POST_STATUSES, engagementRate, engagements } from "@/lib/social";
-import { field, labelCls, primaryBtn, quietBtn, STATUS_TONE } from "./shared";
+import { field, labelCls, primaryBtn, quietBtn, STATUS_TONE } from "./styles";
 
 function useAction() {
   const router = useRouter();

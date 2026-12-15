@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveAssetAction, deleteAssetAction } from "@/lib/social-actions";
 import { ASSET_KINDS } from "@/lib/social";
-import { field, labelCls, primaryBtn, quietBtn } from "../shared";
+import { field, labelCls, primaryBtn, quietBtn } from "../styles";
 
 export function AssetForm() {
   const router = useRouter();

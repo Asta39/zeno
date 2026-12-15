@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveSocialAccountAction, archiveSocialAccountAction, recordFollowersAction, savePillarAction, archivePillarAction } from "@/lib/social-actions";
 import { SOCIAL_PLATFORMS } from "@/lib/social";
-import { field, labelCls, primaryBtn, quietBtn } from "../shared";
+import { field, labelCls, primaryBtn, quietBtn } from "../styles";
 
 function useRun() {
   const router = useRouter();

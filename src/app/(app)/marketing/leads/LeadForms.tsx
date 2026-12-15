@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { saveLeadFormAction, setLeadFormActiveAction, saveTrackedLinkAction, setTrackedLinkActiveAction, saveBioSettingsAction, addBioLinkAction, updateBioLinkAction, type FormInput } from "@/lib/lead-actions";
 import { LEAD_SOURCES } from "@/lib/marketing";
 import { LINK_MEDIUMS } from "@/lib/leads";
-import { field, labelCls, primaryBtn, quietBtn } from "../social/shared";
+import { field, labelCls, primaryBtn, quietBtn } from "../social/styles";
 
 function useRun() {
   const router = useRouter();

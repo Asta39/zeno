@@ -164,7 +164,7 @@ const COLUMN_ALIASES: Record<string, string[]> = {
   reach: ["reach", "accountsreached", "postreach"],
   impressions: ["impressions", "postimpressions"],
   views: ["views", "videoviews", "totalviews", "plays", "totalplays"],
-  likes: ["likes", "totallikes", "reactions", "likesandreactions", "reactionscommentsandshares"],
+  likes: ["likes", "totallikes", "reactions", "likesandreactions"],
   comments: ["comments", "totalcomments"],
   shares: ["shares", "totalshares", "reposts"],
   saves: ["saves", "totalsaves", "addtofavorites", "favorites"],

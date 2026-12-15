@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { savePostAction } from "@/lib/social-actions";
 import { POST_FORMATS, checkCaption, platformByKey, assetKindLabel } from "@/lib/social";
-import { field, labelCls, primaryBtn } from "./shared";
+import { field, labelCls, primaryBtn } from "./styles";
 
 export interface PostFormValues {
   id?: number;

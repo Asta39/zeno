@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { importPostMetricsAction } from "@/lib/social-actions";
-import { field, labelCls, primaryBtn } from "../shared";
+import { field, labelCls, primaryBtn } from "../styles";
 
 const MISSING_LABEL: Record<string, string> = {
   reach: "reach", impressions: "impressions", views: "views", likes: "likes", comments: "comments", shares: "shares",
