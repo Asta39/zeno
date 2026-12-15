@@ -1992,6 +1992,8 @@ export const marketingSequences = pgTable("marketing_sequences", {
   active: boolean("active").notNull().default(false),
   activatedAt: text("activated_at"),
   marketingCampaignId: integer("marketing_campaign_id"),
+  /** Fills {promo_code} in this sequence's messages. */
+  promoCodeId: integer("promo_code_id"),
   createdAt: text("created_at").notNull(),
 }, (t) => ({
   orgIdx: index("idx_marketing_sequences_org").on(t.orgId),

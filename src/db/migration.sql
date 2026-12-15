@@ -1479,6 +1479,7 @@ CREATE TABLE IF NOT EXISTS marketing_sequences (
   active BOOLEAN NOT NULL DEFAULT FALSE,
   activated_at TEXT,
   marketing_campaign_id INTEGER,
+  promo_code_id INTEGER,
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_marketing_sequences_org ON marketing_sequences (org_id);
