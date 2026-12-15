@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { saveContact } from "@/lib/actions";
+import { LEAD_SOURCES, CONSENT, normalizeSource } from "@/lib/marketing";
 
 type Group = { id: number; name: string; parentGroupId?: number | null };
 
@@ -25,6 +26,9 @@ export interface ContactFormInitial {
   payoutAccountNumber?: string | null;
   groupIds?: number[];
   source?: string | null;
+  sourceDetail?: string | null;
+  marketingCampaignId?: number | null;
+  marketingConsent?: string | null;
   nextFollowUpAt?: string | null;
   assignedMemberId?: number | null;
 }
@@ -38,11 +42,14 @@ export function ContactForm({
   groups,
   groupsRequired = true,
   staffMembers = [],
+  marketingCampaigns = [],
 }: {
   initial?: ContactFormInitial;
   groups: Group[];
   groupsRequired?: boolean;
   staffMembers?: { id: number; name: string }[];
+  /** Campaigns a new contact can be credited to (first touch). */
+  marketingCampaigns?: { id: number; name: string }[];
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -113,6 +120,10 @@ export function ContactForm({
           payoutAccountNumber: isVendor && payoutDestinationType === "paybill" ? payoutAccountNumber.trim() || null : null,
           groupIds: isCustomer ? groupIds : [],
           source: String(formData.get("source") || "") || undefined,
+          sourceDetail: String(formData.get("sourceDetail") || "") || undefined,
+          // Only sent when the picker was shown, so saving never clears a tag the form couldn't display.
+          marketingCampaignId: formData.has("marketingCampaignId") ? Number(formData.get("marketingCampaignId")) || null : undefined,
+          marketingConsent: String(formData.get("marketingConsent") || "") || undefined,
           nextFollowUpAt: String(formData.get("nextFollowUpAt") || "") || undefined,
           assignedMemberId: formData.get("assignedMemberId") ? Number(formData.get("assignedMemberId")) : undefined,
         });
@@ -201,8 +212,41 @@ export function ContactForm({
         <input name="city" defaultValue={initial?.city ?? ""} className={input} placeholder="Nairobi" />
       </label>
       <label className="block">
-        <span className={labelCls}>Source</span>
-        <input name="source" defaultValue={initial?.source ?? ""} className={input} placeholder="Referral, Instagram, walk-in…" />
+        <span className={labelCls}>How did they hear about us?</span>
+        <select name="source" defaultValue={normalizeSource(initial?.source) ?? ""} className={input}>
+          <option value="">Not known</option>
+          {LEAD_SOURCES.map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
+        </select>
+      </label>
+      <label className="block">
+        <span className={labelCls}>Source detail</span>
+        <input
+          name="sourceDetail"
+          defaultValue={initial?.sourceDetail ?? (initial?.source && normalizeSource(initial.source) !== initial.source ? initial.source : "")}
+          className={input}
+          placeholder="Who referred them, which post, event or creator"
+        />
+      </label>
+      {marketingCampaigns.length > 0 && (
+        <label className="block">
+          <span className={labelCls}>Marketing campaign</span>
+          <select name="marketingCampaignId" defaultValue={initial?.marketingCampaignId ?? ""} className={input}>
+            <option value="">None</option>
+            {marketingCampaigns.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label className="block">
+        <span className={labelCls}>Marketing messages</span>
+        <select name="marketingConsent" defaultValue={initial?.marketingConsent ?? "unknown"} className={input}>
+          {Object.entries(CONSENT).map(([k, label]) => (
+            <option key={k} value={k}>{label}</option>
+          ))}
+        </select>
       </label>
       <label className="block">
         <span className={labelCls}>Assigned to</span>

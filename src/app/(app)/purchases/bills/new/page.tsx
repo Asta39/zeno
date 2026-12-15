@@ -27,6 +27,7 @@ export default async function NewBillPage({
         itemGroups={opts.itemGroups}
         itemGroupsRequired={opts.itemGroupsRequired}
         costCenters={opts.costCenters}
+        marketing={opts.marketing}
         warehouses={opts.warehouses}
         expenseAccounts={opts.expenseAccounts}
         vendorPayouts={opts.vendorPayouts}

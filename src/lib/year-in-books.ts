@@ -331,7 +331,7 @@ export const MODULE_LABELS: Record<string, string> = {
   purchase_orders: "Purchase orders", expenses: "Expenses", payments: "Payments",
   banking: "Banking", items: "Items", payroll: "Payroll", staff: "Staff", settings: "Settings",
   accountant: "Accountant", accounting: "Accounting", reports: "Reports", contacts: "Customers",
-  crm: "Pipeline", leave_requests: "Leave", expense_claims: "Expense claims", campaigns: "Campaigns",
+  crm: "Pipeline", leave_requests: "Leave", expense_claims: "Expense claims", campaigns: "Campaigns", marketing: "Marketing",
   period_lock: "Period lock", loans: "Loans",
 };
 

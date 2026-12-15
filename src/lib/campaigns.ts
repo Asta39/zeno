@@ -1,6 +1,6 @@
 "use server";
 
-import { db, campaigns, campaignRecipients, contacts, contactGroupMemberships, customerGroups } from "@/db";
+import { db, campaigns, campaignRecipients, contacts, contactGroupMemberships, customerGroups, marketingCampaigns } from "@/db";
 import { eq, and, desc } from "drizzle-orm";
 import { withOrg, currentOrgId } from "@/lib/org";
 import { requirePerm } from "@/lib/guard";
@@ -26,7 +26,16 @@ export async function listCampaignGroups() {
   });
 }
 
-export async function createCampaignAction(name: string, groupId: number, message: string) {
+/** Marketing campaigns an SMS blast can be filed under. */
+export async function listMarketingCampaignOptions() {
+  return withOrg(async () => {
+    await requirePerm("campaigns");
+    return db.select({ id: marketingCampaigns.id, name: marketingCampaigns.name, status: marketingCampaigns.status })
+      .from(marketingCampaigns).where(eq(marketingCampaigns.orgId, currentOrgId())).orderBy(desc(marketingCampaigns.id));
+  });
+}
+
+export async function createCampaignAction(name: string, groupId: number, message: string, marketingCampaignId?: number | null) {
   return withOrg(async () => {
     await requirePerm("campaigns");
     const access = await getAccess();
@@ -37,6 +46,11 @@ export async function createCampaignAction(name: string, groupId: number, messag
     if (!trimmedMessage) throw new Error("Write the message to send");
     const [group] = await db.select({ id: customerGroups.id }).from(customerGroups).where(and(eq(customerGroups.orgId, orgId), eq(customerGroups.id, groupId))).limit(1);
     if (!group) throw new Error("Pick a real customer group");
+    if (marketingCampaignId) {
+      const [mc] = await db.select({ id: marketingCampaigns.id }).from(marketingCampaigns)
+        .where(and(eq(marketingCampaigns.orgId, orgId), eq(marketingCampaigns.id, marketingCampaignId))).limit(1);
+      if (!mc) throw new Error("That marketing campaign no longer exists");
+    }
     const [created] = await db
       .insert(campaigns)
       .values({
@@ -45,6 +59,7 @@ export async function createCampaignAction(name: string, groupId: number, messag
         groupId,
         message: trimmedMessage,
         status: "draft",
+        marketingCampaignId: marketingCampaignId || null,
         createdByMemberId: access?.memberId ?? null,
         createdAt: nowISO(),
       })
@@ -70,15 +85,18 @@ export async function sendCampaignAction(campaignId: number) {
     const cfg = await getOrgSmsConfig(orgId);
     if (!cfg) throw new Error("Configure your SMS provider under Settings → SMS first");
 
-    const recipients = await db
-      .select({ id: contacts.id, phone: contacts.phone })
+    const members = await db
+      .select({ id: contacts.id, phone: contacts.phone, consent: contacts.marketingConsent })
       .from(contactGroupMemberships)
       .innerJoin(contacts, eq(contactGroupMemberships.contactId, contacts.id))
       .where(and(eq(contactGroupMemberships.orgId, orgId), eq(contactGroupMemberships.groupId, campaign.groupId), eq(contacts.archived, false)));
-    const withPhone = recipients.filter((r): r is { id: number; phone: string } => !!r.phone);
-    if (withPhone.length === 0) throw new Error("Nobody in this group has a phone number on file");
+    // Contacts who opted out of marketing are never messaged (Data Protection Act).
+    const recipients = members.filter((r) => r.consent !== "opted_out");
+    const optedOutCount = members.length - recipients.length;
+    const withPhone = recipients.filter((r): r is typeof r & { phone: string } => !!r.phone);
+    if (withPhone.length === 0) throw new Error(optedOutCount ? "Nobody in this group can be messaged: they have no phone number or opted out" : "Nobody in this group has a phone number on file");
 
-    await db.update(campaigns).set({ status: "sending", recipientCount: withPhone.length }).where(eq(campaigns.id, campaignId));
+    await db.update(campaigns).set({ status: "sending", recipientCount: withPhone.length, optedOutCount }).where(eq(campaigns.id, campaignId));
 
     let successCount = 0;
     let failureCount = 0;

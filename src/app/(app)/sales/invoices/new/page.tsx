@@ -33,6 +33,7 @@ export default async function NewInvoicePage({
         contacts={opts.contacts}
         items={opts.items}
         costCenters={opts.costCenters}
+        marketing={opts.marketing}
         warehouses={opts.warehouses}
         defaultContactId={defaultContactId}
         initialData={initialData as any}

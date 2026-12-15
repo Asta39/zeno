@@ -1,4 +1,4 @@
-import { db, documents, documentLines, contacts, payments, bankAccounts, paymentGateways, items, accounts, costCenters } from "@/db";
+import { db, documents, documentLines, contacts, payments, bankAccounts, paymentGateways, items, accounts, costCenters, marketingCampaigns, promoCodes } from "@/db";
 import { and, eq } from "drizzle-orm";
 import { getOrg } from "@/lib/org";
 import { bankAccountLabel } from "@/lib/bank-label";
@@ -50,6 +50,7 @@ const roleLabels: Record<string, string> = {
 };
 
 import { getInvoiceWithBillableExpenses } from "@/lib/actions";
+import { MarketingTags } from "@/components/MarketingTags";
 
 export async function DocDetail({ id, printHref }: { id: number; printHref?: string }) {
   const org = await getOrg();
@@ -73,6 +74,19 @@ export async function DocDetail({ id, printHref }: { id: number; printHref?: str
   const [rebilledOn] = doc.relatedInvoiceId
     ? await db.select().from(documents).where(and(eq(documents.orgId, orgId), eq(documents.id, doc.relatedInvoiceId))).limit(1)
     : [];
+
+  // Marketing attribution: shown once the org uses campaigns or promo codes,
+  // or when this document already carries a tag.
+  const taggable = (doc.type === "invoice" || doc.type === "bill" || doc.type === "expense") && doc.status !== "void";
+  const [mcRows, pcRows] = taggable
+    ? await Promise.all([
+        db.select({ id: marketingCampaigns.id, name: marketingCampaigns.name, status: marketingCampaigns.status }).from(marketingCampaigns).where(eq(marketingCampaigns.orgId, orgId)),
+        doc.type === "invoice"
+          ? db.select({ id: promoCodes.id, code: promoCodes.code, campaignId: promoCodes.marketingCampaignId, active: promoCodes.active }).from(promoCodes).where(eq(promoCodes.orgId, orgId))
+          : Promise.resolve([] as { id: number; code: string; campaignId: number | null; active: boolean }[]),
+      ])
+    : [[], []];
+  const showMarketingTags = taggable && (mcRows.length > 0 || pcRows.length > 0 || !!doc.marketingCampaignId || !!doc.promoCodeId);
 
   // Which GL account and cost center each line will post to — shown for
   // spend documents so an approver (including via the remote SMS link) can
@@ -209,6 +223,17 @@ export async function DocDetail({ id, printHref }: { id: number; printHref?: str
             </div>
           )}
         </div>
+      )}
+
+      {showMarketingTags && (
+        <MarketingTags
+          docId={doc.id}
+          isInvoice={doc.type === "invoice"}
+          campaignId={doc.marketingCampaignId ?? null}
+          promoCodeId={doc.promoCodeId ?? null}
+          campaigns={mcRows.map((c) => ({ id: c.id, label: c.status === "done" ? `${c.name} (finished)` : c.name }))}
+          promoCodes={pcRows.filter((p) => p.active || p.id === doc.promoCodeId).map((p) => ({ id: p.id, code: p.code, campaignId: p.campaignId }))}
+        />
       )}
 
       <DocActions

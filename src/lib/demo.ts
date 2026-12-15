@@ -24,6 +24,8 @@ export const DEMO_GUEST_PERMS = [
   "dashboard",
   "financials",
   "contacts",
+  "marketing",
+  "marketing_financials",
   "pipeline",
   "quotes",
   "invoices",

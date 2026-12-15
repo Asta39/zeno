@@ -199,7 +199,7 @@ export function buildSnapshot(flow: AccountMove[], end: AccountMove[], docs: Doc
 
 export type KpiUnit = "money" | "count" | "pct" | "ratio" | "days";
 
-export interface KpiDef {
+export interface KpiDef<S = Snapshot> {
   key: string;
   group: string;
   name: string;
@@ -207,8 +207,10 @@ export interface KpiDef {
   unit: KpiUnit;
   /** true: a rise is good (green); false: a fall is good; null: neither. */
   upIsGood: boolean | null;
+  /** Shows money (spend, revenue): hidden from roles without money visibility. */
+  financial?: boolean;
   /** Money in cents; null when undefined (e.g. a ratio with nothing to divide by). */
-  value: (s: Snapshot) => number | null;
+  value: (s: S) => number | null;
 }
 
 const div = (n: number, d: number) => (d !== 0 ? n / d : null);
@@ -292,8 +294,8 @@ export const kpiByKey = (key: string) => KPIS.find((k) => k.key === key);
 
 // ── Comparison ──────────────────────────────────────────────────────────────
 
-export interface KpiRow {
-  def: KpiDef;
+export interface KpiRow<S = Snapshot> {
+  def: KpiDef<S>;
   current: number | null;
   previous: number | null;
   variance: number | null;
@@ -306,7 +308,7 @@ export interface KpiRow {
 /** Smallest change that still shows once formatted (1 shilling, 0.1 pts, 0.01, 1 day). */
 const SHOWN_STEP: Record<KpiUnit, number> = { money: 100, count: 1, pct: 0.1, ratio: 0.01, days: 1 };
 
-export function compareKpis(cur: Snapshot, prev: Snapshot, defs: KpiDef[] = KPIS): KpiRow[] {
+export function compareKpis<S = Snapshot>(cur: S, prev: S, defs: KpiDef<S>[] = KPIS as unknown as KpiDef<S>[]): KpiRow<S>[] {
   return defs.map((def) => {
     const current = def.value(cur);
     const previous = def.value(prev);
@@ -383,6 +385,15 @@ export async function snapshotFor(range: Range): Promise<Snapshot> {
  * queries in all, whatever the count: opening balances, monthly movement per
  * account, and monthly document totals.
  */
+/** The `count` calendar months ending with the month of `to`; the last one stops at `to`. */
+export function monthRanges(to: string, count = 12): { month: string; range: Range }[] {
+  const firstMonth = shiftMonths(`${to.slice(0, 7)}-01`, -(count - 1));
+  return Array.from({ length: count }, (_, i) => {
+    const from = shiftMonths(firstMonth, i);
+    return { month: from.slice(0, 7), range: { from, to: i === count - 1 ? to : monthEnd(from) } };
+  });
+}
+
 export async function monthlySnapshots(to: string, count = 12): Promise<{ month: string; range: Range; snapshot: Snapshot }[]> {
   const orgId = currentOrgId();
   const firstMonth = shiftMonths(`${to.slice(0, 7)}-01`, -(count - 1));

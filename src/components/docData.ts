@@ -1,4 +1,4 @@
-import { db, contacts, items, accounts, bankAccounts, members, documents, documentLines, documentAssignments, costCenters, warehouses, itemGroups } from "@/db";
+import { db, contacts, items, accounts, bankAccounts, members, documents, documentLines, documentAssignments, costCenters, warehouses, itemGroups, marketingCampaigns, promoCodes } from "@/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { getOrg } from "@/lib/org";
 import { getAccess } from "@/lib/access";
@@ -33,6 +33,11 @@ export async function editorOptions(side: "sale" | "purchase") {
     : [];
   const costCenterRows = await db.select().from(costCenters).where(and(eq(costCenters.orgId, orgId), eq(costCenters.active, true)));
   const warehouseRows = await db.select().from(warehouses).where(and(eq(warehouses.orgId, orgId), eq(warehouses.archived, false)));
+  const today = new Date().toISOString().slice(0, 10);
+  const [campaignRows, promoRows] = await Promise.all([
+    db.select().from(marketingCampaigns).where(eq(marketingCampaigns.orgId, orgId)),
+    side === "sale" ? db.select().from(promoCodes).where(eq(promoCodes.orgId, orgId)) : Promise.resolve([]),
+  ]);
 
   return {
     customDocumentColumnName: org.customDocumentColumnName,
@@ -68,6 +73,19 @@ export async function editorOptions(side: "sale" | "purchase") {
     // Only surface a warehouse picker once an org actually has more than one —
     // single-location orgs never see this UI at all.
     warehouses: warehouseRows.length > 1 ? warehouseRows.map((w) => ({ id: w.id, label: w.name })) : [],
+    // Marketing attribution pickers; empty lists hide the section entirely.
+    marketing: {
+      campaigns: campaignRows.map((c) => ({ id: c.id, label: c.status === "done" ? `${c.name} (finished)` : c.name })),
+      promoCodes: promoRows.map((p) => ({
+        id: p.id,
+        code: p.code,
+        // Off, not started or expired codes can't be picked on new invoices.
+        active: p.active && (!p.validFrom || p.validFrom <= today) && (!p.validTo || p.validTo >= today),
+        campaignId: p.marketingCampaignId,
+        discountType: (p.discountType ?? null) as "percent" | "fixed" | null,
+        discountValue: p.discountValue,
+      })),
+    },
   };
 }
 
@@ -94,6 +112,8 @@ export async function fetchInitialData(docId: number) {
     customerContactId: doc.customerContactId ?? "",
     relatedInvoiceId: doc.relatedInvoiceId ?? "",
     isBillable: doc.isBillable,
+    marketingCampaignId: doc.marketingCampaignId ?? "",
+    promoCodeId: doc.promoCodeId ?? "",
     currency: doc.currency,
     fxRate: doc.fxRate,
     // Fixed discounts are stored in KES; show them in the document's currency.
