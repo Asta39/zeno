@@ -40,9 +40,17 @@ export function slugify(name: string, fallback = "form"): string {
  * Where a tracked link may send people: an https/http web address, or one of
  * this org's own public pages (/p/<slug>/…). Never javascript:, data: etc.
  */
-export function validateDestination(raw: string, orgSlug: string | null): string {
+const ownPage = (path: string, orgSlug: string | null) => !!orgSlug && (path === `/p/${orgSlug}` || path.startsWith(`/p/${orgSlug}/`));
+
+/**
+ * Where a tracked link may send people: any web address, or one of this org's
+ * own public pages. A full address of our own page (what "Copy link" gives) is
+ * stored as its path, so clicks carry `ref=` and sign-ups are credited to the
+ * link. `ownHosts` are the hosts this app is served from.
+ */
+export function validateDestination(raw: string, orgSlug: string | null, ownHosts: string[] = []): string {
   const d = raw.trim();
-  if (orgSlug && (d === `/p/${orgSlug}` || d.startsWith(`/p/${orgSlug}/`))) return d;
+  if (ownPage(d, orgSlug)) return d;
   let url: URL;
   try {
     url = new URL(d);
@@ -50,6 +58,10 @@ export function validateDestination(raw: string, orgSlug: string | null): string
     throw new Error("Enter a full web address starting with https://");
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Links must start with https://");
+  if (ownHosts.includes(url.hostname) && ownPage(url.pathname.replace(/\/+$/, ""), orgSlug)) {
+    url.searchParams.delete("ref");
+    return url.pathname.replace(/\/+$/, "") + url.search;
+  }
   if (!url.hostname.includes(".")) throw new Error("That doesn't look like a web address");
   return url.toString();
 }

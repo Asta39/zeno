@@ -1,5 +1,6 @@
 "use client";
 
+import { submitForm } from "@/lib/form-submit";
 import { useEffect, useState, useTransition } from "react";
 import { submitLeadAction } from "@/lib/lead-public";
 import { LEAD_SOURCES } from "@/lib/marketing";
@@ -43,7 +44,7 @@ export function LeadFormClient({ orgSlug, orgName, form, tracking, accent }: {
 
   return (
     <form
-      action={(fd) => {
+      onSubmit={submitForm((fd) => {
         setError(null);
         start(async () => {
           const res = await submitLeadAction(orgSlug, form.slug, {
@@ -61,7 +62,7 @@ export function LeadFormClient({ orgSlug, orgName, form, tracking, accent }: {
           if ("error" in res) return setError(res.error);
           setDone(res.thankYou);
         });
-      }}
+      })}
       className="space-y-3.5"
     >
       <div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { submitForm } from "@/lib/form-submit";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveLeadFormAction, setLeadFormActiveAction, saveTrackedLinkAction, setTrackedLinkActiveAction, saveBioSettingsAction, addBioLinkAction, updateBioLinkAction, type FormInput } from "@/lib/lead-actions";
@@ -112,7 +113,7 @@ export function TrackedLinkForm({ campaigns, defaultDestination, initial }: { ca
   if (!open) return initial ? <button onClick={() => setOpen(true)} className={quietBtn}>Edit link</button> : <button onClick={() => setOpen(true)} className={primaryBtn}>New tracked link</button>;
   return (
     <form
-      action={(fd) => run(() => saveTrackedLinkAction({
+      onSubmit={submitForm((fd) => run(() => saveTrackedLinkAction({
         id: initial?.id,
         label: String(fd.get("label") || ""),
         destination: String(fd.get("destination") || ""),
@@ -120,7 +121,7 @@ export function TrackedLinkForm({ campaigns, defaultDestination, initial }: { ca
         medium: String(fd.get("medium") || "") || null,
         marketingCampaignId: Number(fd.get("campaign")) || null,
         code: String(fd.get("code") || "") || null,
-      }), (res: { id: number }) => { setOpen(false); if (!initial) router.push(`/marketing/leads/links/${res.id}`); })}
+      }), (res: { id: number }) => { setOpen(false); if (!initial) router.push(`/marketing/leads/links/${res.id}`); }))}
       className="card p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 w-full"
     >
       <label className="block">
@@ -206,10 +207,10 @@ export function BioButtonAdd({ campaigns, defaultDestination }: { campaigns: Opt
   if (!open) return <button onClick={() => setOpen(true)} className={quietBtn}>Add button</button>;
   return (
     <form
-      action={(fd) => run(() => addBioLinkAction({
+      onSubmit={submitForm((fd) => run(() => addBioLinkAction({
         label: String(fd.get("label") || ""), destination: String(fd.get("destination") || ""),
         source: String(fd.get("source") || "") || null, marketingCampaignId: Number(fd.get("campaign")) || null,
-      }), () => setOpen(false))}
+      }), () => setOpen(false)))}
       className="card p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 w-full my-3"
     >
       <label className="block">

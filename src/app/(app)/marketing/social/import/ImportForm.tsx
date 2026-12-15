@@ -1,5 +1,6 @@
 "use client";
 
+import { submitForm } from "@/lib/form-submit";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { importPostMetricsAction } from "@/lib/social-actions";
@@ -17,7 +18,7 @@ export function ImportForm({ accounts }: { accounts: { id: number; label: string
   const [pending, start] = useTransition();
   return (
     <form
-      action={(fd) => {
+      onSubmit={submitForm((fd) => {
         setError(null);
         setResult(null);
         start(async () => {
@@ -26,7 +27,7 @@ export function ImportForm({ accounts }: { accounts: { id: number; label: string
           setResult(res);
           router.refresh();
         });
-      }}
+      })}
       className="card p-5 space-y-4"
     >
       <label className="block">

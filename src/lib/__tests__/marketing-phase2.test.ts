@@ -143,6 +143,11 @@ test("validateDestination allows web addresses and this org's own pages only", (
   assert.throws(() => validateDestination("/p/other/f/quote", "luna"));
   assert.throws(() => validateDestination("javascript:alert(1)", "luna"));
   assert.throws(() => validateDestination("lunagraphics", "luna"));
+  // A full link to our own page (what "Copy link" gives) is stored as a path, so clicks carry ref=.
+  assert.equal(validateDestination("https://zenobooks.co.ke/p/luna/f/quote?ref=old", "luna", ["zenobooks.co.ke"]), "/p/luna/f/quote");
+  assert.equal(validateDestination("http://localhost:3000/p/luna/join/", "luna", ["localhost"]), "/p/luna/join");
+  // Another org's page on our host stays a plain external address, never a path to it.
+  assert.equal(validateDestination("https://zenobooks.co.ke/p/other/join", "luna", ["zenobooks.co.ke"]), "https://zenobooks.co.ke/p/other/join");
 });
 
 test("redirectTarget adds ref to own pages and UTMs to other sites without overriding", () => {

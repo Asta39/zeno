@@ -1,5 +1,6 @@
 "use client";
 
+import { submitForm } from "@/lib/form-submit";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveAssetAction, deleteAssetAction } from "@/lib/social-actions";
@@ -16,7 +17,7 @@ export function AssetForm() {
   if (!open) return <button onClick={() => setOpen(true)} className={primaryBtn}>Add asset</button>;
   return (
     <form
-      action={(fd) => {
+      onSubmit={submitForm((fd) => {
         setError(null);
         start(async () => {
           const res = await saveAssetAction(fd);
@@ -24,7 +25,7 @@ export function AssetForm() {
           setOpen(false);
           router.refresh();
         });
-      }}
+      })}
       className="card p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 w-full"
     >
       <label className="block">

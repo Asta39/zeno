@@ -1,5 +1,6 @@
 "use client";
 
+import { submitForm } from "@/lib/form-submit";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveSocialAccountAction, archiveSocialAccountAction, recordFollowersAction, savePillarAction, archivePillarAction } from "@/lib/social-actions";
@@ -32,14 +33,14 @@ export function AccountForm({ team, initial }: { team: { id: number; name: strin
   }
   return (
     <form
-      action={(fd) => run(() => saveSocialAccountAction({
+      onSubmit={submitForm((fd) => run(() => saveSocialAccountAction({
         id: initial?.id,
         platform: String(fd.get("platform")),
         handle: String(fd.get("handle") || ""),
         url: String(fd.get("url") || "") || null,
         goal: String(fd.get("goal") || "") || null,
         ownerMemberId: Number(fd.get("owner")) || null,
-      }), () => setOpen(false))}
+      }), () => setOpen(false)))}
       className="card p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 w-full my-3"
     >
       <label className="block">
@@ -117,7 +118,7 @@ export function PillarForm({ initial, used }: { initial?: { id: number; name: st
   }
   return (
     <form
-      action={(fd) => run(() => savePillarAction({ id: initial?.id, name: String(fd.get("name") || ""), color, description: String(fd.get("description") || "") || null }), () => setOpen(false))}
+      onSubmit={submitForm((fd) => run(() => savePillarAction({ id: initial?.id, name: String(fd.get("name") || ""), color, description: String(fd.get("description") || "") || null }), () => setOpen(false)))}
       className="card p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 w-full my-3"
     >
       <label className="block">

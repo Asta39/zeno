@@ -9,6 +9,7 @@ import { assertNotDemoGuest } from "@/lib/demo";
 import { logAudit } from "@/lib/audit";
 import { nowISO } from "@/lib/money";
 import { LEAD_SOURCES } from "@/lib/marketing";
+import { appOrigin } from "@/lib/receipts/tokens";
 import { LINK_MEDIUMS, randomCode, cleanCustomCode, slugify, validateDestination } from "@/lib/leads";
 
 type Result<T = object> = ({ error?: undefined } & T) | { error: string };
@@ -79,6 +80,15 @@ export interface LinkInput {
   code?: string | null;
 }
 
+/** Hosts this app answers on, so a pasted full link to our own page counts as ours. */
+async function ownHosts(): Promise<string[]> {
+  const hosts = new Set(["zenobooks.co.ke", "www.zenobooks.co.ke"]);
+  try {
+    hosts.add(new URL(await appOrigin()).hostname);
+  } catch {}
+  return [...hosts];
+}
+
 export async function saveTrackedLinkAction(input: LinkInput): Promise<Result<{ id: number; code: string }>> {
   try {
     return await withOrg(async () => {
@@ -87,7 +97,7 @@ export async function saveTrackedLinkAction(input: LinkInput): Promise<Result<{ 
       const label = input.label.trim();
       if (!label) throw new Error("Give the link a name you'll recognise, like “IG bio, December”");
       const slug = await ensureSlug();
-      const destination = validateDestination(input.destination, slug);
+      const destination = validateDestination(input.destination, slug, await ownHosts());
       if (input.source && !LEAD_SOURCES.includes(input.source as (typeof LEAD_SOURCES)[number])) throw new Error("Pick a source from the list");
       if (input.medium && !LINK_MEDIUMS.some((m) => m.key === input.medium)) throw new Error("Pick where the link is used");
       const campaignId = await ownedCampaign(input.marketingCampaignId);
@@ -247,7 +257,7 @@ export async function addBioLinkAction(input: { label: string; destination: stri
       const label = input.label.trim();
       if (!label) throw new Error("Give the button a label");
       const slug = await ensureSlug();
-      const destination = validateDestination(input.destination, slug);
+      const destination = validateDestination(input.destination, slug, await ownHosts());
       const campaignId = await ownedCampaign(input.marketingCampaignId);
       const link = await insertLink({ label: `Bio: ${label}`, destination, source: input.source || "Instagram", medium: "bio", marketingCampaignId: campaignId, socialPostId: null });
       const existing = await db.select({ id: bioLinks.id }).from(bioLinks).where(eq(bioLinks.orgId, orgId));
