@@ -7,6 +7,7 @@ const TABS = [
   { href: "/marketing", label: "Overview", icon: "trending-up" },
   { href: "/marketing/campaigns", label: "Campaigns", icon: "megaphone" },
   { href: "/marketing/social", label: "Social", icon: "image" },
+  { href: "/marketing/leads", label: "Leads", icon: "funnel" },
   { href: "/marketing/promo-codes", label: "Promo codes", icon: "tag" },
   { href: "/marketing/segments", label: "Segments", icon: "users" },
   { href: "/marketing/kpis", label: "KPIs", icon: "chart-bar" },
