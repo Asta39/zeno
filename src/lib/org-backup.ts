@@ -19,7 +19,7 @@ export const ORG_SCOPED_TABLES = [
   "journal_entries", "journal_lines", "members", "role_permissions", "todos",
   "events", "team_announcements", "notifications", "categorization_rules",
   "bank_reconciliations", "recurring_templates",
-  "fixed_assets", "employees", "payroll_runs", "statutory_rules",
+  "fixed_assets", "prepaid_schedules", "employees", "payroll_runs", "statutory_rules",
   "payroll_run_line_items", "custom_roles", "payroll_adjustments",
   "loan_ledger", "loan_installments", "leave_records", "payment_gateways",
   "payout_recipients", "payment_events", "receipt_tokens", "sms_settings",

@@ -1202,3 +1202,22 @@ CREATE TABLE IF NOT EXISTS year_reviews (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_year_reviews_unique ON year_reviews (org_id, kind, subject, year);
 ALTER TABLE year_reviews ENABLE ROW LEVEL SECURITY;
 CREATE INDEX IF NOT EXISTS idx_org_audit_log_actor ON org_audit_log (org_id, actor_member_id, created_at);
+
+-- Prepaid expense schedules: paid up front, expensed monthly by the daily job.
+CREATE TABLE IF NOT EXISTS prepaid_schedules (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  name TEXT NOT NULL,
+  total_cents BIGINT NOT NULL,
+  paid_date TEXT NOT NULL,
+  paid_from_bank_account_id INTEGER,
+  payment_journal_entry_id INTEGER,
+  prepaid_account_id INTEGER NOT NULL,
+  expense_account_id INTEGER NOT NULL,
+  start_month TEXT NOT NULL,
+  months INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_prepaid_schedules_org ON prepaid_schedules (org_id, status);
+ALTER TABLE prepaid_schedules ENABLE ROW LEVEL SECURITY;
