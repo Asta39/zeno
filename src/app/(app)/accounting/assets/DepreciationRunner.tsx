@@ -11,14 +11,20 @@ export function DepreciationRunner() {
     if (!confirm(`Run depreciation for the month ending ${month}?`)) return;
     setLoading(true);
     try {
-      // End of the selected month
-      const date = new Date(Number(month.split("-")[0]), Number(month.split("-")[1]), 0);
-      const dateStr = date.toISOString().slice(0, 10);
-      
+      // Last day of the selected month, built as a plain string — going
+      // through toISOString() shifted it to the day before in UTC+3.
+      const [y, m] = month.split("-").map(Number);
+      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const dateStr = `${month}-${String(lastDay).padStart(2, "0")}`;
+
       const res = await runDepreciationAction(dateStr);
       if (res.error) throw new Error(res.error);
-      
-      alert(`Depreciation completed for ${res.count} assets.`);
+
+      const notes = [
+        res.alreadyRun ? `${res.alreadyRun} already done for ${month}` : "",
+        res.fullyDepreciated ? `${res.fullyDepreciated} fully depreciated` : "",
+      ].filter(Boolean);
+      alert(`Depreciation posted for ${res.count} asset${res.count === 1 ? "" : "s"}.${notes.length ? ` Skipped: ${notes.join(", ")}.` : ""}`);
     } catch (e: any) {
       alert("Failed: " + e.message);
     } finally {

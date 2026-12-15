@@ -30,7 +30,11 @@ export async function runDepreciationAction(dateStr: string) {
     }
 
     revalidatePath("/accounting/assets");
-    return { count: results.length };
+    return {
+      count: results.filter((r) => r.journalEntryId).length,
+      alreadyRun: results.filter((r) => r.skipped === "already_run").length,
+      fullyDepreciated: results.filter((r) => r.skipped === "fully_depreciated").length,
+    };
   } catch (e: any) {
     return { error: e.message };
   }
