@@ -71,6 +71,7 @@ const groups: {
       { href: "/accountant", label: "Accountant", icon: "library", perm: "accountant", module: "accounting" },
       { href: "/accounting/loans", label: "Business Loans", icon: "hand", perm: "accountant", module: "accounting" },
       { href: "/accounting/assets", label: "Fixed Assets", icon: "laptop", perm: "fixed_assets", module: "accounting" },
+      { href: "/accounting/prepaid", label: "Prepaid & Deposits", icon: "clock", perm: "accountant", module: "accounting" },
       { href: "/analytics", label: "Analytics", icon: "chart-bar", perm: "reports", module: "accounting" },
       { href: "/reports", label: "Reports", icon: "trending-up", perm: "reports", module: "accounting" },
     ],

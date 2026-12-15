@@ -791,6 +791,30 @@ export const recurringTemplates = pgTable("recurring_templates", {
   orgNextRunIdx: index("idx_recurring_org_next").on(t.orgId, t.active, t.nextRunDate),
 }));
 
+/**
+ * Prepaid expense schedules: a cost paid up front (rent, an annual
+ * subscription, insurance) held in a current-asset account and moved to its
+ * expense account month by month by the daily job. months = 0 is a deposit:
+ * the payment is held and never expensed. Monthly postings are journal
+ * entries with sourceType "prepaid_amortization" and sourceId = this id.
+ */
+export const prepaidSchedules = pgTable("prepaid_schedules", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  name: text("name").notNull(),
+  totalCents: money("total_cents").notNull(),
+  paidDate: text("paid_date").notNull(),
+  /** Null = the payment was already booked elsewhere; only the schedule runs. */
+  paidFromBankAccountId: integer("paid_from_bank_account_id"),
+  paymentJournalEntryId: integer("payment_journal_entry_id"),
+  prepaidAccountId: integer("prepaid_account_id").notNull(),
+  expenseAccountId: integer("expense_account_id").notNull(),
+  startMonth: text("start_month").notNull(), // YYYY-MM, first month expensed
+  months: integer("months").notNull(),
+  status: text("status").notNull().default("active"), // active | completed
+  createdAt: text("created_at").notNull(),
+});
+
 export const fixedAssets = pgTable("fixed_assets", {
   id: serial("id").primaryKey(),
   orgId: integer("org_id").notNull().references(() => org.id),
