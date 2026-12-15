@@ -28,7 +28,7 @@ function build(contacts: MkContact[], invoices: MkInvoice[], extra: Partial<Mark
   const sorted = [...invoices].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id));
   const firstInvoice = new Map<number, string>();
   for (const i of sorted) if (i.contactId && !firstInvoice.has(i.contactId)) firstInvoice.set(i.contactId, i.date);
-  return { contacts, invoices: sorted, firstInvoice, spendByDay: [], spendDocs: [], sms: [], ...extra };
+  return { contacts, invoices: sorted, firstInvoice, spendByDay: [], spendDocs: [], sms: [], clicks: [], formSignups: [], posts: [], followers: [], sends: [], ...extra };
 }
 
 test("normalizeSource maps the spellings people actually type", () => {

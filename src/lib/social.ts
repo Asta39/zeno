@@ -349,3 +349,58 @@ export function followerGrowth(counts: { date: string; followers: number }[], fr
   const change = end.followers - start.followers;
   return { start: start.followers, end: end.followers, change, rate: start.followers ? change / start.followers : null };
 }
+
+// ── What works: best day, time and format ───────────────────────────────────
+
+export const MIN_POSTS_PER_GROUP = 3;
+export const SETTLE_DAYS = 7;
+
+export interface AnalysedPost extends PostMetrics { platform: string; postedAt: string; format: string | null; paid: boolean }
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export function timeOfDay(hhmm: string): string {
+  const h = Number(hhmm.slice(0, 2));
+  if (h >= 5 && h < 11) return "Morning (5–11)";
+  if (h >= 11 && h < 15) return "Midday (11–3)";
+  if (h >= 15 && h < 20) return "Evening (3–8)";
+  return "Night (8–5)";
+}
+
+const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+export interface BestPick { label: string; rate: number; posts: number; vsRest: number | null }
+
+/**
+ * For each platform: which day, time of day and format get the highest
+ * median engagement rate. Fair comparisons only: same platform, organic
+ * posts, at least a week old (numbers settle), and 3+ posts per group.
+ * A pick needs at least two groups to compare.
+ */
+export function whatWorks(posts: AnalysedPost[], today: string) {
+  const cutoff = (() => { const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - SETTLE_DAYS); return d.toISOString().slice(0, 10); })();
+  const usable = posts.filter((p) => !p.paid && p.postedAt.slice(0, 10) <= cutoff && engagementRate(p) !== null);
+  const platforms = [...new Set(usable.map((p) => p.platform))];
+  return platforms.map((platform) => {
+    const mine = usable.filter((p) => p.platform === platform);
+    const pick = (keyOf: (p: AnalysedPost) => string): BestPick | null => {
+      const groups = new Map<string, number[]>();
+      for (const p of mine) { const k = keyOf(p); groups.set(k, [...(groups.get(k) ?? []), engagementRate(p)!]); }
+      const ok = [...groups.entries()].filter(([, r]) => r.length >= MIN_POSTS_PER_GROUP);
+      if (ok.length < 2) return null;
+      const scored = ok.map(([label, r]) => ({ label, rate: median(r), posts: r.length }));
+      scored.sort((a, b) => b.rate - a.rate);
+      const best = scored[0];
+      const rest = ok.filter(([l]) => l !== best.label).flatMap(([, r]) => r);
+      const restRate = rest.length ? median(rest) : null;
+      return { ...best, vsRest: restRate ? best.rate / restRate - 1 : null };
+    };
+    return {
+      platform,
+      posts: mine.length,
+      medianRate: mine.length ? median(mine.map((p) => engagementRate(p)!)) : null,
+      day: pick((p) => WEEKDAYS[new Date(`${p.postedAt.slice(0, 10)}T00:00:00Z`).getUTCDay()]),
+      time: pick((p) => timeOfDay(p.postedAt.slice(11, 16) || "12:00")),
+      format: pick((p) => formatLabel(p.format)),
+    };
+  }).sort((a, b) => b.posts - a.posts);
+}
