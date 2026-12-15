@@ -81,6 +81,8 @@ export interface EditorInitialData {
   assignedMemberIds: number[];
   customerContactId?: number | "";
   relatedInvoiceId?: number | "";
+  marketingCampaignId?: number | "";
+  promoCodeId?: number | "";
   isBillable?: boolean;
   isTemplate?: boolean;
   status?: string;
@@ -112,6 +114,7 @@ export function DocumentEditor({
   initialData,
   sourceInvoiceId,
   defaultNotes,
+  marketing,
 }: {
   type: "invoice" | "quote" | "credit_note" | "bill" | "expense" | "purchase_order";
   contacts: Option[];
@@ -146,6 +149,11 @@ export function DocumentEditor({
    *  the invoice it's against. Only applied when creating a new document. */
   sourceInvoiceId?: number;
   defaultNotes?: string;
+  /** Marketing attribution pickers (invoices, bills, expenses), from editorOptions. */
+  marketing?: {
+    campaigns: Option[];
+    promoCodes: { id: number; code: string; active: boolean; campaignId: number | null; discountType: "percent" | "fixed" | null; discountValue: number }[];
+  };
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -197,6 +205,13 @@ export function DocumentEditor({
   const [relatedInvoiceId, setRelatedInvoiceId] = useState<number | "">(initialData?.relatedInvoiceId ?? "");
   const [customerInvoices, setCustomerInvoices] = useState<{ id: number; number: string; date: string; totalCents: number; status: string }[]>([]);
   const [lines, setLines] = useState<EditorLine[]>(initialData?.lines ?? [emptyLine()]);
+  // Marketing attribution: which campaign this sale/spend belongs to, and the
+  // promo code the customer used (invoices only).
+  const canTagMarketing = type === "invoice" || type === "bill" || type === "expense";
+  const [marketingCampaignId, setMarketingCampaignId] = useState<number | "">(initialData?.marketingCampaignId ?? "");
+  const [promoCodeId, setPromoCodeId] = useState<number | "">(initialData?.promoCodeId ?? "");
+  const promoOptions = (marketing?.promoCodes ?? []).filter((p) => p.active || p.id === initialData?.promoCodeId);
+  const showMarketing = canTagMarketing && ((marketing?.campaigns.length ?? 0) > 0 || (type === "invoice" && promoOptions.length > 0));
   // Discount on the whole document (sales documents), on top of line discounts.
   const [discountType, setDiscountType] = useState<"percent" | "fixed">(initialData?.discountType ?? "percent");
   const [discountInput, setDiscountInput] = useState<string>(
@@ -402,6 +417,12 @@ export function DocumentEditor({
           issue: issue && !isAlreadyIssued,
           sourceInvoiceId: type === "credit_note" && !initialData?.id ? sourceInvoiceId : undefined,
           discount: documentDiscount,
+          ...(showMarketing
+            ? {
+                marketingCampaignId: marketingCampaignId === "" ? null : Number(marketingCampaignId),
+                promoCodeId: type === "invoice" && promoCodeId !== "" ? Number(promoCodeId) : null,
+              }
+            : {}),
           currency: isSale ? currency : undefined,
           fxRate: isSale && foreign ? fxRate : undefined,
           lines: finalLines,
@@ -632,6 +653,58 @@ export function DocumentEditor({
                   </label>
                 )}
               </div>
+            )}
+          </div>
+        )}
+        {showMarketing && (
+          <div className="col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {type === "invoice" && promoOptions.length > 0 && (
+              <label className="block">
+                <span className="text-[12px] font-medium text-[var(--color-ink-600)]">Promo code <span className="text-[var(--color-ink-400)] font-normal">(optional)</span></span>
+                <select
+                  className={inputCls + " mt-1"}
+                  value={promoCodeId}
+                  onChange={(e) => {
+                    const id = e.target.value ? Number(e.target.value) : "";
+                    setPromoCodeId(id);
+                    const pc = promoOptions.find((p) => p.id === id);
+                    if (!pc) return;
+                    if (pc.campaignId && marketingCampaignId === "") setMarketingCampaignId(pc.campaignId);
+                    // Fill in the code's discount, but never overwrite one already typed.
+                    if (pc.discountType && pc.discountValue > 0 && !discountInput) {
+                      setDiscountType(pc.discountType);
+                      setDiscountInput(pc.discountType === "fixed" ? (pc.discountValue / 100).toFixed(2) : String(pc.discountValue));
+                    }
+                  }}
+                >
+                  <option value="">No code</option>
+                  {promoOptions.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code}
+                      {p.discountType === "percent" && p.discountValue > 0 ? ` · ${p.discountValue}% off` : ""}
+                      {p.discountType === "fixed" && p.discountValue > 0 ? ` · ${fmtKES(p.discountValue)} off` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {(marketing?.campaigns.length ?? 0) > 0 && (
+              <label className="block">
+                <span className="text-[12px] font-medium text-[var(--color-ink-600)]">Marketing campaign <span className="text-[var(--color-ink-400)] font-normal">(optional)</span></span>
+                <select
+                  className={inputCls + " mt-1"}
+                  value={marketingCampaignId}
+                  onChange={(e) => setMarketingCampaignId(e.target.value ? Number(e.target.value) : "")}
+                >
+                  <option value="">None</option>
+                  {marketing!.campaigns.map((c) => (
+                    <option key={c.id} value={c.id}>{c.label}</option>
+                  ))}
+                </select>
+                <span className="text-[10.5px] text-[var(--color-ink-400)] block mt-1">
+                  {isSpend ? "Counts this cost towards the campaign's spend." : "Credits this sale to the campaign."}
+                </span>
+              </label>
             )}
           </div>
         )}

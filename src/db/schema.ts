@@ -206,6 +206,15 @@ export const contacts = pgTable("contacts", {
    *  built for roles (Marketer) that create/nurture contacts but see none
    *  of their money. */
   source: text("source"),
+  /** Free-text detail behind the source: which creator, which event, who
+   *  referred them. The source itself is one of LEAD_SOURCES (src/lib/marketing.ts). */
+  sourceDetail: text("source_detail"),
+  /** First-touch marketing campaign that brought this contact in. */
+  marketingCampaignId: integer("marketing_campaign_id"),
+  /** Direct-marketing consent (Kenya Data Protection Act):
+   *  unknown | granted | opted_out. Opted-out contacts are skipped by every bulk send. */
+  marketingConsent: text("marketing_consent").notNull().default("unknown"),
+  marketingConsentAt: text("marketing_consent_at"),
   nextFollowUpAt: text("next_follow_up_at"),
   assignedMemberId: integer("assigned_member_id"),
   createdAt: text("created_at").notNull(),
@@ -494,6 +503,10 @@ export const documents = pgTable("documents", {
   createdByRole: text("created_by_role"),
   /** Member who created it (null = the org owner, or a document from before this column). Year in Books counts "customers you served" from it. */
   createdByMemberId: integer("created_by_member_id"),
+  /** Marketing attribution: the campaign this sale or spend belongs to, and
+   *  the promo code a customer used. Non-financial tags, editable after issue. */
+  marketingCampaignId: integer("marketing_campaign_id"),
+  promoCodeId: integer("promo_code_id"),
   createdAt: text("created_at").notNull(),
 }, (t) => ({
   orgTypeStatusIdx: index("idx_documents_org").on(t.orgId, t.type, t.status),
@@ -1220,8 +1233,53 @@ export const campaigns = pgTable("campaigns", {
   recipientCount: integer("recipient_count").notNull().default(0),
   successCount: integer("success_count").notNull().default(0),
   failureCount: integer("failure_count").notNull().default(0),
+  /** The marketing campaign this SMS blast is part of (optional). */
+  marketingCampaignId: integer("marketing_campaign_id"),
+  /** How many contacts in the group were skipped because they opted out. */
+  optedOutCount: integer("opted_out_count").notNull().default(0),
 }, (t) => ({
   orgIdx: index("idx_campaigns_org").on(t.orgId),
+}));
+
+/** A marketing campaign: the umbrella that spend (bills, expenses), leads
+ *  (contacts), sales (invoices), promo codes and SMS blasts are tagged with,
+ *  so its cost and the revenue it brought come straight from the books.
+ *  Distinct from `campaigns`, which are individual bulk-SMS sends. */
+export const marketingCampaigns = pgTable("marketing_campaigns", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  name: text("name").notNull(),
+  /** Main channel, one of LEAD_SOURCES. */
+  channel: text("channel"),
+  goal: text("goal"),
+  startDate: text("start_date"),
+  endDate: text("end_date"),
+  budgetCents: money("budget_cents").notNull().default(0),
+  status: text("status").notNull().default("active"), // planned | active | done
+  notes: text("notes"),
+  createdByMemberId: integer("created_by_member_id"),
+  createdAt: text("created_at").notNull(),
+}, (t) => ({
+  orgIdx: index("idx_marketing_campaigns_org").on(t.orgId),
+}));
+
+/** Promo codes given out through a campaign, creator or partner. Using one
+ *  on an invoice credits that sale to the code (and its campaign). */
+export const promoCodes = pgTable("promo_codes", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  code: text("code").notNull(), // stored upper-case
+  marketingCampaignId: integer("marketing_campaign_id"),
+  /** Creator, partner or referrer the code belongs to, if any. */
+  partner: text("partner"),
+  discountType: text("discount_type"), // percent | fixed | null (tracking only)
+  discountValue: doublePrecision("discount_value").notNull().default(0), // percent, or cents
+  active: boolean("active").notNull().default(true),
+  validFrom: text("valid_from"),
+  validTo: text("valid_to"),
+  createdAt: text("created_at").notNull(),
+}, (t) => ({
+  orgCodeUnique: uniqueIndex("idx_promo_codes_org_code").on(t.orgId, t.code),
 }));
 
 /** Per-recipient send record — mirrors sms_log's shape so a failed send is

@@ -10,7 +10,7 @@ export type SearchSection = "contacts" | "sales" | "purchases" | "items" | "payr
 
 export function sectionForPathname(pathname: string): SearchSection {
   if (pathname.startsWith("/contacts")) return "contacts";
-  if (pathname.startsWith("/sales") || pathname.startsWith("/pipeline") || pathname.startsWith("/campaigns")) return "sales";
+  if (pathname.startsWith("/sales") || pathname.startsWith("/pipeline") || pathname.startsWith("/campaigns") || pathname.startsWith("/marketing")) return "sales";
   if (pathname.startsWith("/purchases")) return "purchases";
   if (pathname.startsWith("/items")) return "items";
   if (pathname.startsWith("/payroll")) return "payroll";

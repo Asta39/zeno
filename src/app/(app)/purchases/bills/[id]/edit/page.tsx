@@ -38,6 +38,7 @@ export default async function EditBillPage({ params }: { params: Promise<{ id: s
         itemGroups={opts.itemGroups}
         itemGroupsRequired={opts.itemGroupsRequired}
         costCenters={opts.costCenters}
+        marketing={opts.marketing}
         warehouses={opts.warehouses}
         expenseAccounts={opts.expenseAccounts}
         vendorPayouts={opts.vendorPayouts}

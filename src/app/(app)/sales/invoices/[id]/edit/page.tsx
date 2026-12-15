@@ -35,6 +35,7 @@ export default async function EditInvoicePage({
         contacts={opts.contacts}
         items={opts.items}
         costCenters={opts.costCenters}
+        marketing={opts.marketing}
         warehouses={opts.warehouses}
         backHref={`/sales/invoices/${docId}`}
         detailHref="/sales/invoices"

@@ -1221,3 +1221,49 @@ CREATE TABLE IF NOT EXISTS prepaid_schedules (
 );
 CREATE INDEX IF NOT EXISTS idx_prepaid_schedules_org ON prepaid_schedules (org_id, status);
 ALTER TABLE prepaid_schedules ENABLE ROW LEVEL SECURITY;
+
+-- Marketing Phase 1: lead source detail, first-touch campaign and marketing consent on contacts.
+ALTER TABLE contacts ADD COLUMN IF NOT EXISTS source_detail TEXT;
+ALTER TABLE contacts ADD COLUMN IF NOT EXISTS marketing_campaign_id INTEGER;
+ALTER TABLE contacts ADD COLUMN IF NOT EXISTS marketing_consent TEXT NOT NULL DEFAULT 'unknown';
+ALTER TABLE contacts ADD COLUMN IF NOT EXISTS marketing_consent_at TEXT;
+-- Campaign and promo-code tags on invoices, bills and expenses.
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS marketing_campaign_id INTEGER;
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS promo_code_id INTEGER;
+CREATE INDEX IF NOT EXISTS idx_documents_marketing_campaign ON documents (org_id, marketing_campaign_id) WHERE marketing_campaign_id IS NOT NULL;
+-- SMS blasts belong to a marketing campaign; count opted-out contacts skipped.
+ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS marketing_campaign_id INTEGER;
+ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS opted_out_count INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS marketing_campaigns (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  name TEXT NOT NULL,
+  channel TEXT,
+  goal TEXT,
+  start_date TEXT,
+  end_date TEXT,
+  budget_cents BIGINT NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'active',
+  notes TEXT,
+  created_by_member_id INTEGER,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_marketing_campaigns_org ON marketing_campaigns (org_id);
+ALTER TABLE marketing_campaigns ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS promo_codes (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  code TEXT NOT NULL,
+  marketing_campaign_id INTEGER,
+  partner TEXT,
+  discount_type TEXT,
+  discount_value DOUBLE PRECISION NOT NULL DEFAULT 0,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  valid_from TEXT,
+  valid_to TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_promo_codes_org_code ON promo_codes (org_id, code);
+ALTER TABLE promo_codes ENABLE ROW LEVEL SECURITY;

@@ -19,6 +19,8 @@ export const MODULES: { key: string; label: string }[] = [
   { key: "financials", label: "See money figures & amounts (Home dashboard KPIs/chart, contact balances & profitability)" },
   { key: "contacts", label: "Customers & Vendors" },
   { key: "campaigns", label: "Campaigns (bulk SMS to a customer group)" },
+  { key: "marketing", label: "Marketing hub (campaigns, promo codes, customer segments, marketing KPIs)" },
+  { key: "marketing_financials", label: "Marketing money only (marketing spend, budgets, revenue from campaigns, cost per customer, ROI), without the rest of the books" },
   { key: "pipeline", label: "Deals pipeline" },
   { key: "quotes", label: "Quotes" },
   { key: "quote_templates", label: "Quote templates" },
@@ -55,9 +57,11 @@ export const DEFAULT_ROLE_PERMS: Record<Role, string[]> = {
   hr: ["dashboard", "dashboard_metrics", "financials", "contacts", "reports", "payroll", "expense_claims", "leave_requests", "announcements"],
   inventory: ["dashboard", "dashboard_metrics", "financials", "items", "purchase_orders", "bills", "contacts", "expense_claims", "leave_requests"],
   staff: ["dashboard", "dashboard_metrics", "expense_claims", "leave_requests"],
-  // No financial visibility anywhere (dashboard KPIs, contact balances/profitability),
-  // full contacts create/edit for lead follow-up, and Campaigns for outreach.
-  marketer: ["dashboard", "contacts", "campaigns", "expense_claims", "leave_requests"],
+  // No general financial visibility (dashboard KPIs, contact balances/profitability),
+  // but marketing money (spend, campaign revenue, CAC, ROI) as aggregates; full
+  // contacts create/edit for lead follow-up, Campaigns for outreach, the
+  // Marketing hub, and the deals pipeline (amounts hidden without "financials").
+  marketer: ["dashboard", "contacts", "campaigns", "marketing", "marketing_financials", "pipeline", "expense_claims", "leave_requests"],
 };
 
 export interface Access {

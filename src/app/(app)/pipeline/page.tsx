@@ -6,6 +6,7 @@ import { eq, and } from "drizzle-orm";
 import { fmtKESCompact, parseKES } from "@/lib/money";
 import { saveDeal, moveDealStage } from "@/lib/actions";
 import { PageHeader } from "@/components/ui";
+import { getAccess } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,11 @@ export default async function PipelinePage() {
     .from(deals).where(eq(deals.orgId, o.id))
     .leftJoin(contacts, eq(deals.contactId, contacts.id));
   const customers = await db.select().from(contacts).where(eq(contacts.orgId, o.id));
+  // Deal values are sales estimates, but still money: a role that sees neither
+  // the books nor marketing money (e.g. a marketer with that switched off)
+  // works the pipeline by stage and count only.
+  const access = await getAccess();
+  const showAmounts = !access || access.perms.has("financials") || access.perms.has("marketing_financials");
 
   async function createDeal(formData: FormData) {
     "use server";
@@ -63,11 +69,13 @@ export default async function PipelinePage() {
             <option key={c.id} value={c.id}>{c.displayName}</option>
           ))}
         </select>
-        <input
-          name="amount"
-          placeholder="Value (KSh)"
-          className="w-32 rounded-md border border-[var(--color-ink-200)] px-3 py-2 text-[13px] outline-none"
-        />
+        {showAmounts && (
+          <input
+            name="amount"
+            placeholder="Value (KSh)"
+            className="w-32 rounded-md border border-[var(--color-ink-200)] px-3 py-2 text-[13px] outline-none"
+          />
+        )}
         <button className="rounded-md bg-[var(--color-accent-500)] hover:bg-[var(--color-accent-600)] text-white text-[13px] font-medium px-4 py-2">
           Add deal
         </button>
@@ -82,7 +90,7 @@ export default async function PipelinePage() {
               <div className="flex items-baseline justify-between px-1 pb-2">
                 <span className="text-[12px] font-semibold text-[var(--color-ink-600)]">{stage.label}</span>
                 <span className="text-[11px] text-[var(--color-ink-400)] tnum">
-                  {total > 0 ? fmtKESCompact(total) : stageDeals.length || ""}
+                  {showAmounts && total > 0 ? fmtKESCompact(total) : stageDeals.length || ""}
                 </span>
               </div>
               <div className="space-y-2">
@@ -90,7 +98,7 @@ export default async function PipelinePage() {
                   <div key={d.id} className="card px-3 py-2.5">
                     <div className="text-[12.5px] font-medium leading-tight">{d.title}</div>
                     <div className="text-[11px] text-[var(--color-ink-400)] mt-0.5">{contactName}</div>
-                    <div className="text-[12px] font-semibold tnum mt-1">{fmtKESCompact(d.amountCents)}</div>
+                    {showAmounts && <div className="text-[12px] font-semibold tnum mt-1">{fmtKESCompact(d.amountCents)}</div>}
                     <form action={move} className="mt-2 flex gap-1">
                       <input type="hidden" name="dealId" value={d.id} />
                       <select

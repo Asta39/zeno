@@ -19,6 +19,7 @@ export default async function NewExpensePage() {
         customers={opts.customers}
         items={[]}
         costCenters={opts.costCenters}
+        marketing={opts.marketing}
         warehouses={opts.warehouses}
         expenseAccounts={opts.expenseAccounts}
         bankAccounts={opts.bankAccounts}

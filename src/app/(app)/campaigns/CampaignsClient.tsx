@@ -18,7 +18,16 @@ interface Campaign {
   recipientCount: number;
   successCount: number;
   failureCount: number;
+  optedOutCount: number;
+  marketingCampaignId: number | null;
   createdAt: string;
+}
+
+/** GSM-7 SMS: 160 characters in one message, 153 per part once it splits. */
+function smsParts(text: string) {
+  const n = text.length;
+  if (n === 0) return 0;
+  return n <= 160 ? 1 : Math.ceil(n / 153);
 }
 
 const inputCls =
@@ -32,7 +41,17 @@ const STATUS_STYLE: Record<string, string> = {
   failed: "bg-red-50 text-red-700",
 };
 
-export function CampaignsClient({ groups, campaigns }: { groups: Group[]; campaigns: Campaign[] }) {
+export function CampaignsClient({
+  groups,
+  campaigns,
+  marketingCampaigns = [],
+  campaignNames = {},
+}: {
+  groups: Group[];
+  campaigns: Campaign[];
+  marketingCampaigns?: { id: number; name: string }[];
+  campaignNames?: Record<number, string>;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [sendingId, setSendingId] = useState<number | null>(null);
@@ -40,6 +59,7 @@ export function CampaignsClient({ groups, campaigns }: { groups: Group[]; campai
   const [name, setName] = useState("");
   const [groupId, setGroupId] = useState("");
   const [message, setMessage] = useState("");
+  const [mcId, setMcId] = useState("");
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -47,10 +67,11 @@ export function CampaignsClient({ groups, campaigns }: { groups: Group[]; campai
     if (!groupId) return setError("Pick a customer group");
     start(async () => {
       try {
-        await createCampaignAction(name, Number(groupId), message);
+        await createCampaignAction(name, Number(groupId), message, mcId ? Number(mcId) : null);
         setName("");
         setGroupId("");
         setMessage("");
+        setMcId("");
         router.refresh();
       } catch (err) {
         setError(errMsg(err, "Could not create campaign"));
@@ -94,9 +115,24 @@ export function CampaignsClient({ groups, campaigns }: { groups: Group[]; campai
             </span>
           )}
         </label>
+        {marketingCampaigns.length > 0 && (
+          <label className="block col-span-2 sm:col-span-1">
+            <span className={labelCls}>Part of marketing campaign</span>
+            <select value={mcId} onChange={(e) => setMcId(e.target.value)} className={inputCls}>
+              <option value="">None</option>
+              {marketingCampaigns.map((m) => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="block col-span-2">
           <span className={labelCls}>Message</span>
           <textarea required value={message} onChange={(e) => setMessage(e.target.value)} className={inputCls + " h-20 resize-none"} placeholder="What you want to tell them…" />
+          <span className={`text-[11px] block mt-1 tnum ${smsParts(message) > 1 ? "text-[var(--color-warn)]" : "text-[var(--color-ink-400)]"}`}>
+            {message.length} characters · {smsParts(message) || 1} SMS per person
+            {smsParts(message) > 1 ? " (each part is charged)" : ""}
+          </span>
         </label>
         {error && <div className="col-span-2 text-[12.5px] text-[var(--color-bad)]">{error}</div>}
         <div className="col-span-2">
@@ -130,6 +166,11 @@ export function CampaignsClient({ groups, campaigns }: { groups: Group[]; campai
                   <td className="px-4 py-3">
                     <div className="text-[13px] font-medium">{c.name}</div>
                     <div className="text-[12px] text-[var(--color-ink-400)] mt-0.5 max-w-[360px] truncate">{c.message}</div>
+                    {c.marketingCampaignId && campaignNames[c.marketingCampaignId] && (
+                      <a href={`/marketing/campaigns/${c.marketingCampaignId}`} className="text-[11.5px] text-[var(--color-accent-700)] hover:underline">
+                        {campaignNames[c.marketingCampaignId]}
+                      </a>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${STATUS_STYLE[c.status] ?? STATUS_STYLE.draft}`}>
@@ -137,7 +178,7 @@ export function CampaignsClient({ groups, campaigns }: { groups: Group[]; campai
                     </span>
                   </td>
                   <td className="px-4 py-3 text-[13px]">
-                    {c.status === "draft" ? "—" : `${c.successCount}/${c.recipientCount} sent${c.failureCount > 0 ? `, ${c.failureCount} failed` : ""}`}
+                    {c.status === "draft" ? "—" : `${c.successCount}/${c.recipientCount} sent${c.failureCount > 0 ? `, ${c.failureCount} failed` : ""}${c.optedOutCount > 0 ? `, ${c.optedOutCount} opted out` : ""}`}
                   </td>
                   <td className="px-4 py-3 text-right">
                     {c.status === "draft" && (

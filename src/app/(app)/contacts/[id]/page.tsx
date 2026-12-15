@@ -4,10 +4,11 @@ import { requirePerm } from "@/lib/guard";
 import { getOrg } from "@/lib/org";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { db, contacts, documents, activities, deals, payments, portalUsers, customerGroups, contactGroupMemberships, documentAssignments, journalEntries, expenseClaims, bankAccounts, members } from "@/db";
+import { db, contacts, documents, activities, deals, payments, portalUsers, customerGroups, contactGroupMemberships, documentAssignments, journalEntries, expenseClaims, bankAccounts, members, marketingCampaigns } from "@/db";
 import { getAccessCached, canViewAllData } from "@/lib/access";
-import { fmtKES, todayISO } from "@/lib/money";
+import { fmtKES, todayISO, nowISO } from "@/lib/money";
 import { addActivity } from "@/lib/actions";
+import { CONSENT, isConsent, normalizeSource } from "@/lib/marketing";
 import { PageHeader, StatusPill, StatCard, TableCard, Th, Td, PrimaryLink } from "@/components/ui";
 import { StatementTab } from "@/components/StatementTab";
 import { CustomerProfitabilityReport, VendorSpendReport } from "@/components/ContactReports";
@@ -200,6 +201,23 @@ export default async function ContactDetail({
     redirect(`/contacts/${cid}`);
   }
 
+  // Record a consent change straight from the profile (e.g. the customer
+  // asked to stop getting offers), with a note so there's a trail.
+  async function setConsent(formData: FormData) {
+    "use server";
+    const next = String(formData.get("consent") || "");
+    if (!isConsent(next)) return;
+    await db.update(contacts).set({ marketingConsent: next, marketingConsentAt: nowISO() }).where(and(eq(contacts.orgId, o.id), eq(contacts.id, cid)));
+    await addActivity(cid, "note", `Marketing messages: ${CONSENT[next]}`);
+    redirect(`/contacts/${cid}`);
+  }
+
+  const [campaignRow] = c.marketingCampaignId
+    ? await db.select({ id: marketingCampaigns.id, name: marketingCampaigns.name }).from(marketingCampaigns)
+        .where(and(eq(marketingCampaigns.orgId, o.id), eq(marketingCampaigns.id, c.marketingCampaignId))).limit(1)
+    : [];
+  const consentKey = isConsent(c.marketingConsent) ? c.marketingConsent : "unknown";
+
   const [assignedMember] = c.assignedMemberId
     ? await db.select({ name: members.name }).from(members).where(eq(members.id, c.assignedMemberId)).limit(1)
     : [];
@@ -304,7 +322,15 @@ export default async function ContactDetail({
               <div className="card p-4 grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
                 <div>
                   <div className="text-[11px] font-medium text-[var(--color-ink-400)]">Source</div>
-                  <div className="text-[13px] mt-0.5">{c.source || "—"}</div>
+                  <div className="text-[13px] mt-0.5">
+                    {normalizeSource(c.source) ?? "—"}
+                    {c.sourceDetail && <span className="text-[var(--color-ink-500)]"> · {c.sourceDetail}</span>}
+                  </div>
+                  {campaignRow && (
+                    <Link href={`/marketing/campaigns/${campaignRow.id}`} className="text-[11.5px] text-[var(--color-accent-700)] hover:underline">
+                      {campaignRow.name}
+                    </Link>
+                  )}
                 </div>
                 <div>
                   <div className="text-[11px] font-medium text-[var(--color-ink-400)]">Assigned to</div>
@@ -324,6 +350,23 @@ export default async function ContactDetail({
                       </form>
                     )}
                   </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-medium text-[var(--color-ink-400)]">Marketing messages</div>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className={`text-[13px] ${consentKey === "opted_out" ? "text-[var(--color-bad)] font-medium" : ""}`}>
+                      {CONSENT[consentKey]}
+                    </span>
+                    <form action={setConsent}>
+                      <input type="hidden" name="consent" value={consentKey === "opted_out" ? "granted" : "opted_out"} />
+                      <button className="text-[11px] font-medium text-[var(--color-accent-600)] hover:underline">
+                        {consentKey === "opted_out" ? "Opt back in" : "Opt out"}
+                      </button>
+                    </form>
+                  </div>
+                  {c.marketingConsentAt && (
+                    <div className="text-[11px] text-[var(--color-ink-400)]">since {c.marketingConsentAt.slice(0, 10)}</div>
+                  )}
                 </div>
               </div>
 

@@ -30,7 +30,10 @@ import {
   stockLots,
   paymentRuns,
   paymentRunItems,
+  marketingCampaigns,
+  promoCodes,
 } from "@/db";
+import { normalizeSource, isConsent } from "@/lib/marketing";
 import { getGateway } from "@/lib/payments/gateway";
 import { notifyAccountantOfPayout } from "@/lib/payout-notify";
 import { shortRef } from "@/lib/payments/ref-format";
@@ -161,11 +164,27 @@ async function _saveContact(data: {
   /** One or more customer groups. Required (>=1) for customers; ignored for vendors. */
   groupIds?: number[];
   source?: string | null;
+  sourceDetail?: string | null;
+  marketingCampaignId?: number | null;
+  marketingConsent?: string | null;
   nextFollowUpAt?: string | null;
   assignedMemberId?: number | null;
 }) {
   const orgId = currentOrgId();
   const o = await getOrg();
+  if (data.marketingCampaignId) {
+    const [mc] = await db.select({ id: marketingCampaigns.id }).from(marketingCampaigns)
+      .where(and(eq(marketingCampaigns.orgId, orgId), eq(marketingCampaigns.id, data.marketingCampaignId))).limit(1);
+    if (!mc) throw new Error("That marketing campaign no longer exists");
+  }
+  const consent = isConsent(data.marketingConsent) ? data.marketingConsent : undefined;
+  // Stamp the consent date only when the consent actually changes.
+  let consentChanged = !!consent && consent !== "unknown";
+  if (consent && data.id) {
+    const [prev] = await db.select({ c: contacts.marketingConsent }).from(contacts)
+      .where(and(eq(contacts.orgId, orgId), eq(contacts.id, data.id))).limit(1);
+    consentChanged = !!prev && prev.c !== consent;
+  }
   const isCustomer = data.kind === "customer" || data.kind === "both";
   const isVendor = data.kind === "vendor" || data.kind === "both";
 
@@ -210,7 +229,11 @@ async function _saveContact(data: {
     // Keep the legacy single-group column pointed at the first group for any
     // old read path; the membership table below is the source of truth.
     groupId: groupIds[0] ?? null,
-    source: data.source || null,
+    source: normalizeSource(data.source),
+    sourceDetail: data.sourceDetail?.trim() || null,
+    ...(data.marketingCampaignId !== undefined ? { marketingCampaignId: data.marketingCampaignId } : {}),
+    ...(consent ? { marketingConsent: consent } : {}),
+    ...(consentChanged ? { marketingConsentAt: nowISO() } : {}),
     nextFollowUpAt: data.nextFollowUpAt || null,
     assignedMemberId: data.assignedMemberId ?? null,
   };
@@ -590,6 +613,68 @@ export interface DocLineInput {
   isHeading?: boolean;
 }
 
+/** Validates a document's marketing tags against this org and returns the
+ *  columns to write. Promo codes apply to invoices only; a code that belongs
+ *  to a campaign credits that campaign when none was picked. Fields left
+ *  undefined by the caller are left untouched. */
+async function resolveMarketingTags(
+  type: string,
+  campaignId: number | null | undefined,
+  promoId: number | null | undefined,
+): Promise<{ marketingCampaignId?: number | null; promoCodeId?: number | null }> {
+  const out: { marketingCampaignId?: number | null; promoCodeId?: number | null } = {};
+  const taggable = type === "invoice" || type === "bill" || type === "expense";
+  if (!taggable) return out;
+  const orgId = currentOrgId();
+  if (promoId !== undefined) {
+    if (type !== "invoice" || !promoId) out.promoCodeId = null;
+    else {
+      const [pc] = await db.select({ id: promoCodes.id, campaignId: promoCodes.marketingCampaignId }).from(promoCodes)
+        .where(and(eq(promoCodes.orgId, orgId), eq(promoCodes.id, promoId))).limit(1);
+      if (!pc) throw new Error("That promo code no longer exists");
+      out.promoCodeId = pc.id;
+      if (!campaignId && pc.campaignId) campaignId = pc.campaignId;
+    }
+  }
+  if (campaignId !== undefined) {
+    if (!campaignId) out.marketingCampaignId = null;
+    else {
+      const [mc] = await db.select({ id: marketingCampaigns.id }).from(marketingCampaigns)
+        .where(and(eq(marketingCampaigns.orgId, orgId), eq(marketingCampaigns.id, campaignId))).limit(1);
+      if (!mc) throw new Error("That marketing campaign no longer exists");
+      out.marketingCampaignId = mc.id;
+    }
+  }
+  return out;
+}
+
+/** Re-tag an invoice, bill or expense with a campaign / promo code at any
+ *  status. These are reporting tags only: nothing is reposted. */
+export async function setDocumentMarketingAction(
+  docId: number,
+  tags: { marketingCampaignId: number | null; promoCodeId?: number | null },
+): Promise<{ success?: true; error?: string }> {
+  try {
+    return await withOrg(async () => {
+      const [doc] = await db.select({ id: documents.id, type: documents.type, number: documents.number }).from(documents)
+        .where(and(eq(documents.orgId, currentOrgId()), eq(documents.id, docId))).limit(1);
+      if (!doc) throw new Error("Document not found");
+      const perm = doc.type === "invoice" ? "invoices" : doc.type === "bill" ? "bills" : doc.type === "expense" ? "expenses" : null;
+      if (!perm) throw new Error("Only invoices, bills and expenses can be tagged");
+      const access = await getAccess();
+      if (!access?.perms.has(perm)) throw new Error("You don't have access to change this document");
+      await assertNotDemoGuest("change marketing tags");
+      const fields = await resolveMarketingTags(doc.type, tags.marketingCampaignId, doc.type === "invoice" ? tags.promoCodeId ?? null : undefined);
+      await db.update(documents).set(fields).where(and(eq(documents.orgId, currentOrgId()), eq(documents.id, docId)));
+      await logAudit({ action: "update", module: DOC_MODULE[doc.type as keyof typeof DOC_MODULE], recordId: docId, recordLabel: doc.number, detail: "Marketing tags changed" });
+      revalidatePath("/marketing");
+      return { success: true as const };
+    }, { requireWrite: true });
+  } catch (e: any) {
+    return { error: e?.message || "Could not save the marketing tags" };
+  }
+}
+
 async function _saveDocument(data: {
   id?: number;
   type: "quote" | "invoice" | "credit_note" | "bill" | "purchase_order" | "expense";
@@ -627,8 +712,12 @@ async function _saveDocument(data: {
    *  a fixed discount arrive in that currency and are converted at fxRate. */
   currency?: string;
   fxRate?: number;
+  /** Marketing attribution (invoices, bills, expenses): campaign and promo code. */
+  marketingCampaignId?: number | null;
+  promoCodeId?: number | null;
   lines: DocLineInput[];
 }): Promise<number> {
+  const marketingFields = await resolveMarketingTags(data.type, data.marketingCampaignId, data.promoCodeId);
   // Foreign currency: keep the typed prices for display, convert everything
   // to KES for the books before anything else sees the lines.
   const isSaleDoc = data.type === "invoice" || data.type === "quote" || data.type === "credit_note";
@@ -850,6 +939,7 @@ async function _saveDocument(data: {
           payoutDestination: data.payoutDestination ?? null,
           payoutDestinationType: data.payoutDestinationType ?? null,
           payoutAccountNumber: data.payoutAccountNumber ?? null,
+          ...marketingFields,
           // The vendor's own bill number can be corrected while editing.
           ...((existing.type === "bill" || existing.type === "expense") && data.billNumber?.trim() ? { number: data.billNumber.trim() } : {}),
         })
@@ -884,6 +974,7 @@ async function _saveDocument(data: {
           payoutDestination: data.payoutDestination ?? null,
           payoutDestinationType: data.payoutDestinationType ?? null,
           payoutAccountNumber: data.payoutAccountNumber ?? null,
+          ...marketingFields,
           createdByName: data.createdByName,
           createdByRole: data.createdByRole,
           createdByMemberId: data.createdByMemberId ?? null,

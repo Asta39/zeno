@@ -14,6 +14,8 @@ import { YearInBooksBanner } from "@/components/year-in-books/YearInBooksBanner"
 import { getActiveShift } from "@/lib/time-tracking";
 import { AdminActivityRings, type RingMetric } from "@/components/AdminActivityRings";
 import { CountDonut } from "@/components/HomeDashboardCharts";
+import { compareRange, resolvePeriod } from "@/lib/kpis";
+import { loadMarketingData, marketingSnapshot, segmentCustomers, WIN_BACK, type MarketingSnapshot } from "@/lib/marketing-data";
 
 export const dynamic = "force-dynamic";
 
@@ -118,6 +120,20 @@ export default async function Dashboard({
     }
     const followUpsDue = myContacts.filter((c) => c.nextFollowUpAt && c.nextFollowUpAt <= today).length;
     const followUpsUpToDate = myContacts.length - followUpsDue;
+
+    // Marketer's "this month" strip: leads, customers, win-back and (with
+    // marketing money) spend, against the same days last month.
+    let mk: { cur: MarketingSnapshot; prev: MarketingSnapshot; winBack: number; money: boolean } | null = null;
+    if (!showFinancials && access?.perms.has("marketing")) {
+      const data = await loadMarketingData(today);
+      const period = resolvePeriod("this_month", today);
+      mk = {
+        cur: marketingSnapshot(data, period.range),
+        prev: marketingSnapshot(data, compareRange(period, "previous_period")),
+        winBack: segmentCustomers(data, today).filter((m) => WIN_BACK.includes(m.segment)).length,
+        money: access.perms.has("marketing_financials"),
+      };
+    }
 
     // Month-by-month stories behind the widget figures (none in own-metrics view).
     const months = chartData.map((m) => m.label);
@@ -263,6 +279,31 @@ export default async function Dashboard({
               ]} />
             </div>
           </GlassStage>
+        )}
+
+        {mk && (
+          <div className="mt-4">
+            <div className="flex items-baseline justify-between mb-2 px-1">
+              <h2 className="text-[14px] font-semibold">Marketing this month</h2>
+              <Link href="/marketing" className="text-[12.5px] font-medium text-[var(--color-accent-700)] hover:underline">Open Marketing</Link>
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                { label: "New leads", value: String(mk.cur.newLeads), was: `${mk.prev.newLeads} same days last month`, href: "/contacts" },
+                { label: "New customers", value: String(mk.cur.newCustomers), was: `${mk.prev.newCustomers} same days last month`, href: "/marketing/kpis?period=this_month" },
+                { label: "Customers to win back", value: String(mk.winBack), was: "No order in 3 to 12 months", href: "/marketing/segments?segment=win_back" },
+                mk.money
+                  ? { label: "Marketing spend", value: fmtKES(mk.cur.spendCents), was: `${fmtKES(mk.prev.spendCents)} same days last month`, href: "/marketing/kpis?period=this_month" }
+                  : { label: "Repeat customers", value: String(mk.cur.returningCustomers), was: `of ${mk.cur.activeCustomers} who bought`, href: "/marketing/kpis?period=this_month" },
+              ].map((t) => (
+                <Link key={t.label} href={t.href} className="card p-4 flex flex-col justify-center hover:shadow-md transition-shadow">
+                  <div className="text-[12.5px] text-[var(--color-ink-600)]">{t.label}</div>
+                  <div className="text-[28px] stat-figure tnum mt-1">{t.value}</div>
+                  <div className="text-[11.5px] text-[var(--color-ink-400)] mt-1">{t.was}</div>
+                </Link>
+              ))}
+            </div>
+          </div>
         )}
 
         {!showFinancials && access?.perms.has("contacts") && (

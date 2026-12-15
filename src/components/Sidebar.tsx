@@ -40,7 +40,8 @@ const groups: {
     label: "Selling",
     items: [
       { href: "/contacts", label: "Customers & Vendors", icon: "users", perm: "contacts", module: "crm" },
-      { href: "/campaigns", label: "Campaigns", icon: "megaphone", perm: "campaigns", module: "crm" },
+      { href: "/marketing", label: "Marketing", icon: "trending-up", perm: "marketing", module: "crm" },
+      { href: "/campaigns", label: "SMS Campaigns", icon: "megaphone", perm: "campaigns", module: "crm" },
       { href: "/pipeline", label: "Deals", icon: "kanban", perm: "pipeline", module: "crm" },
       { href: "/sales/quotes", label: "Quotes", icon: "file-pen", perm: "quotes", module: "crm" },
       { href: "/sales/quote-templates", label: "Quote Templates", icon: "clipboard", perm: "quote_templates", module: "crm" },
