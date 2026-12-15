@@ -1,6 +1,6 @@
 import { requirePerm } from "@/lib/guard";
 import { getOrg } from "@/lib/org";
-import { db, fixedAssets, bankAccounts } from "@/db";
+import { db, fixedAssets, bankAccounts, journalEntries } from "@/db";
 import { and, eq } from "drizzle-orm";
 import { PageHeader, TableCard, Th, Td } from "@/components/ui";
 import { fmtKES } from "@/lib/money";
@@ -8,6 +8,7 @@ import Link from "next/link";
 import { DepreciationRunner } from "./DepreciationRunner";
 import { DisposeAssetButton } from "./DisposeAssetButton";
 import { RecordPurchaseButton } from "./RecordPurchaseButton";
+import { DeleteAssetButton } from "./DeleteAssetButton";
 
 export const dynamic = "force-dynamic";
 
@@ -15,10 +16,15 @@ export default async function AssetsPage() {
   await requirePerm("fixed_assets");
   const o = await getOrg();
 
-  const [assets, banks] = await Promise.all([
+  const [assets, banks, depRows] = await Promise.all([
     db.select().from(fixedAssets).where(eq(fixedAssets.orgId, o.id)),
     db.select().from(bankAccounts).where(and(eq(bankAccounts.orgId, o.id), eq(bankAccounts.archived, false))),
+    db.selectDistinct({ assetId: journalEntries.sourceId }).from(journalEntries)
+      .where(and(eq(journalEntries.orgId, o.id), eq(journalEntries.sourceType, "depreciation"))),
   ]);
+  // Edit/delete is offered only until depreciation starts; after that the
+  // way out is a disposal (the action enforces this too).
+  const depreciated = new Set(depRows.map((r) => r.assetId));
 
   return (
     <>
@@ -95,6 +101,12 @@ export default async function AssetsPage() {
                   <div className="flex flex-col items-end gap-1.5">
                     {!a.purchaseJournalEntryId && (
                       <RecordPurchaseButton assetId={a.id} banks={banks.map((b) => ({ id: b.id, name: b.name }))} />
+                    )}
+                    {a.status === "active" && !depreciated.has(a.id) && (
+                      <span className="flex items-start gap-3">
+                        <Link href={`/accounting/assets/${a.id}/edit`} className="text-[12px] font-medium text-[var(--color-accent-600)] hover:underline">Edit</Link>
+                        <DeleteAssetButton assetId={a.id} assetName={a.name} recorded={!!a.purchaseJournalEntryId} />
+                      </span>
                     )}
                     {a.status === "active" && (
                       <DisposeAssetButton assetId={a.id} assetName={a.name} banks={banks.map((b) => ({ id: b.id, name: b.name }))} />

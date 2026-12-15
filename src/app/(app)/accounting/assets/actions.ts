@@ -3,10 +3,10 @@
 import { demoBlockedResult } from "@/lib/demo";
 import { requirePerm } from "@/lib/guard";
 import { getOrg, orgContext } from "@/lib/org";
-import { db, fixedAssets, journalEntries, journalLines, bankAccounts } from "@/db";
+import { db, fixedAssets, journalEntries, journalLines, bankAccounts, bankTransactions } from "@/db";
 import { and, eq } from "drizzle-orm";
 import { runMonthlyDepreciation } from "@/lib/depreciation";
-import { postEntry, mirrorBankTxn, type PostLine } from "@/lib/posting";
+import { postEntry, mirrorBankTxn, reverseEntry, type PostLine } from "@/lib/posting";
 import { ensureAccount } from "@/lib/phase-a-actions";
 import { logAudit } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
@@ -30,7 +30,11 @@ export async function runDepreciationAction(dateStr: string) {
     }
 
     revalidatePath("/accounting/assets");
-    return { count: results.length };
+    return {
+      count: results.filter((r) => r.journalEntryId).length,
+      alreadyRun: results.filter((r) => r.skipped === "already_run").length,
+      fullyDepreciated: results.filter((r) => r.skipped === "fully_depreciated").length,
+    };
   } catch (e: any) {
     return { error: e.message };
   }
@@ -49,71 +53,220 @@ export async function createAssetAction(formData: FormData) {
   return orgContext.run(o.id, () => createAsset(o, formData));
 }
 
-async function createAsset(o: Awaited<ReturnType<typeof getOrg>>, formData: FormData) {
-  const name = formData.get("name") as string;
-  const assetAccountId = parseInt(formData.get("assetAccountId") as string, 10);
-  const depreciationAccountId = parseInt(formData.get("depreciationAccountId") as string, 10);
-  const expenseAccountId = parseInt(formData.get("expenseAccountId") as string, 10);
-  const purchaseDate = formData.get("purchaseDate") as string;
-  const purchaseCostCents = Math.round(parseFloat(formData.get("purchaseCost") as string) * 100);
-  const salvageValueCents = Math.round(parseFloat(formData.get("salvageValue") as string || "0") * 100);
-  const usefulLifeMonths = parseInt(formData.get("usefulLifeMonths") as string, 10);
-  const paidFromBankAccountId = formData.get("paidFromBankAccountId") ? parseInt(formData.get("paidFromBankAccountId") as string, 10) : null;
+type AssetFields = {
+  name: string;
+  assetAccountId: number;
+  depreciationAccountId: number;
+  expenseAccountId: number;
+  purchaseDate: string;
+  purchaseCostCents: number;
+  salvageValueCents: number;
+  usefulLifeMonths: number;
+  paidFromBankAccountId: number | null;
+};
 
-  if (!name || !assetAccountId || !depreciationAccountId || !expenseAccountId || !purchaseDate || purchaseCostCents <= 0 || usefulLifeMonths <= 0) {
+function parseAssetForm(formData: FormData): AssetFields {
+  const f: AssetFields = {
+    name: String(formData.get("name") || "").trim(),
+    assetAccountId: parseInt(formData.get("assetAccountId") as string, 10),
+    depreciationAccountId: parseInt(formData.get("depreciationAccountId") as string, 10),
+    expenseAccountId: parseInt(formData.get("expenseAccountId") as string, 10),
+    purchaseDate: formData.get("purchaseDate") as string,
+    purchaseCostCents: Math.round(parseFloat(formData.get("purchaseCost") as string) * 100),
+    salvageValueCents: Math.round(parseFloat((formData.get("salvageValue") as string) || "0") * 100),
+    usefulLifeMonths: parseInt(formData.get("usefulLifeMonths") as string, 10),
+    paidFromBankAccountId: formData.get("paidFromBankAccountId") ? parseInt(formData.get("paidFromBankAccountId") as string, 10) : null,
+  };
+  if (!f.name || !f.assetAccountId || !f.depreciationAccountId || !f.expenseAccountId || !f.purchaseDate || !(f.purchaseCostCents > 0) || !(f.usefulLifeMonths > 0)) {
     throw new Error("Missing or invalid required fields");
   }
+  return f;
+}
 
-  // Records the purchase itself — DR the fixed asset account, CR the bank/
-  // M-Pesa account it was paid from — so registering an asset actually
-  // moves money in the books instead of just seeding depreciation tracking
-  // with no corresponding cash entry anywhere.
-  let purchaseJournalEntryId: number | null = null;
-  let bank: { id: number; accountId: number } | undefined;
-  if (paidFromBankAccountId) {
-    const [b] = await db.select().from(bankAccounts).where(and(eq(bankAccounts.orgId, o.id), eq(bankAccounts.id, paidFromBankAccountId))).limit(1);
-    if (!b) throw new Error("Bank/M-Pesa account not found");
-    bank = b;
-    purchaseJournalEntryId = await postEntry({
-      date: purchaseDate,
-      memo: `Purchase of fixed asset: ${name}`,
-      sourceType: "asset_purchase",
-      lines: [
-        { accountId: assetAccountId, debitCents: purchaseCostCents },
-        { accountId: bank.accountId, creditCents: purchaseCostCents },
-      ],
-    });
-  }
+/** DR the asset account · CR the bank/M-Pesa account it was paid from, plus
+ *  the matching bank-register line so reconciliation sees the outflow. */
+async function postAssetPurchase(orgId: number, assetId: number, f: AssetFields): Promise<number> {
+  const [bank] = await db.select().from(bankAccounts).where(and(eq(bankAccounts.orgId, orgId), eq(bankAccounts.id, f.paidFromBankAccountId!))).limit(1);
+  if (!bank) throw new Error("Bank/M-Pesa account not found");
+  const entryId = await postEntry({
+    date: f.purchaseDate,
+    memo: `Purchase of fixed asset: ${f.name}`,
+    sourceType: "asset_purchase",
+    sourceId: assetId,
+    lines: [
+      { accountId: f.assetAccountId, debitCents: f.purchaseCostCents },
+      { accountId: bank.accountId, creditCents: f.purchaseCostCents },
+    ],
+  });
+  await mirrorBankTxn({
+    bankAccountId: bank.id,
+    date: f.purchaseDate,
+    description: `Asset purchase: ${f.name}`,
+    amountCents: -f.purchaseCostCents,
+    journalEntryId: entryId,
+    externalRef: `assetpurchase:${assetId}`,
+  });
+  return entryId;
+}
 
+async function createAsset(o: Awaited<ReturnType<typeof getOrg>>, formData: FormData) {
+  const f = parseAssetForm(formData);
+
+  // Insert first so the purchase entry can carry the asset's id as its
+  // sourceId (it used to be posted before the row existed, leaving the
+  // entry with no link back to the asset).
   const [created] = await db.insert(fixedAssets).values({
     orgId: o.id,
-    name,
-    assetAccountId,
-    depreciationAccountId,
-    expenseAccountId,
-    purchaseDate,
-    purchaseCostCents,
-    salvageValueCents,
-    usefulLifeMonths,
+    name: f.name,
+    assetAccountId: f.assetAccountId,
+    depreciationAccountId: f.depreciationAccountId,
+    expenseAccountId: f.expenseAccountId,
+    purchaseDate: f.purchaseDate,
+    purchaseCostCents: f.purchaseCostCents,
+    salvageValueCents: f.salvageValueCents,
+    usefulLifeMonths: f.usefulLifeMonths,
     depreciationMethod: "straight_line",
-    paidFromBankAccountId,
-    purchaseJournalEntryId,
+    paidFromBankAccountId: f.paidFromBankAccountId,
     createdAt: new Date().toISOString(),
   }).returning();
 
-  if (bank && purchaseJournalEntryId) {
-    await mirrorBankTxn({
-      bankAccountId: bank.id,
-      date: purchaseDate,
-      description: `Asset purchase: ${name}`,
-      amountCents: -purchaseCostCents,
-      journalEntryId: purchaseJournalEntryId,
-      externalRef: `assetpurchase:${created.id}`,
-    });
+  // Records the purchase itself so registering an asset actually moves
+  // money in the books instead of just seeding depreciation tracking.
+  if (f.paidFromBankAccountId) {
+    try {
+      const purchaseJournalEntryId = await postAssetPurchase(o.id, created.id, f);
+      await db.update(fixedAssets).set({ purchaseJournalEntryId }).where(and(eq(fixedAssets.orgId, o.id), eq(fixedAssets.id, created.id)));
+    } catch (e) {
+      // e.g. books locked for that date — don't leave a half-registered asset
+      await db.delete(fixedAssets).where(and(eq(fixedAssets.orgId, o.id), eq(fixedAssets.id, created.id)));
+      throw e;
+    }
   }
 
   revalidatePath("/accounting/assets");
   redirect("/accounting/assets");
+}
+
+/**
+ * An asset can be edited or deleted only while nothing has been built on it:
+ * still active (not disposed), no depreciation posted, and its purchase's
+ * bank line not ticked in a reconciliation. Past that point the fix is a
+ * disposal, not a rewrite of history.
+ */
+async function loadChangeableAsset(orgId: number, assetId: number) {
+  const [asset] = await db.select().from(fixedAssets).where(and(eq(fixedAssets.orgId, orgId), eq(fixedAssets.id, assetId))).limit(1);
+  if (!asset) throw new Error("Asset not found");
+  if (asset.status !== "active") throw new Error("Only active assets can be edited or deleted — this one has been disposed.");
+
+  const [dep] = await db
+    .select({ id: journalEntries.id })
+    .from(journalEntries)
+    .where(and(eq(journalEntries.orgId, orgId), eq(journalEntries.sourceType, "depreciation"), eq(journalEntries.sourceId, assetId)))
+    .limit(1);
+  if (dep) throw new Error("Depreciation has already been posted for this asset, so it can't be edited or deleted. Dispose of it instead.");
+
+  let purchaseEntry: typeof journalEntries.$inferSelect | undefined;
+  if (asset.purchaseJournalEntryId) {
+    [purchaseEntry] = await db.select().from(journalEntries)
+      .where(and(eq(journalEntries.orgId, orgId), eq(journalEntries.id, asset.purchaseJournalEntryId))).limit(1);
+    const linked = await db.select().from(bankTransactions)
+      .where(and(eq(bankTransactions.orgId, orgId), eq(bankTransactions.journalEntryId, asset.purchaseJournalEntryId)));
+    if (linked.some((t) => t.reconciliationId)) {
+      throw new Error("This purchase's bank line is in a completed reconciliation. Reopen that reconciliation first.");
+    }
+    if (linked.some((t) => t.externalRef !== `assetpurchase:${asset.id}`)) {
+      throw new Error("An imported bank statement line is matched to this purchase. Unmatch it in Bank & M-Pesa first.");
+    }
+  }
+  return { asset, purchaseEntry };
+}
+
+/** Undo a recorded purchase: reverse its entry on the same date (so the
+ *  ledger nets to zero at every date, and both stay as an audit trail) and
+ *  drop the bank-register line that mirrored it. */
+async function unpostAssetPurchase(orgId: number, asset: typeof fixedAssets.$inferSelect, entry: typeof journalEntries.$inferSelect | undefined, memo: string) {
+  if (!asset.purchaseJournalEntryId || !entry) return;
+  await reverseEntry(entry.id, entry.date, memo);
+  await db.delete(bankTransactions).where(and(
+    eq(bankTransactions.orgId, orgId),
+    eq(bankTransactions.journalEntryId, entry.id),
+    eq(bankTransactions.externalRef, `assetpurchase:${asset.id}`),
+  ));
+}
+
+export async function deleteAssetAction(assetId: number): Promise<{ success?: true; error?: string }> {
+  { const __demo = await demoBlockedResult("deleting assets"); if (__demo) return __demo; }
+  try {
+    await requirePerm("fixed_assets");
+    const o = await getOrg();
+    return await orgContext.run(o.id, async () => {
+      const { asset, purchaseEntry } = await loadChangeableAsset(o.id, assetId);
+      await unpostAssetPurchase(o.id, asset, purchaseEntry, `Deleted asset: ${asset.name}`);
+      await db.delete(fixedAssets).where(and(eq(fixedAssets.orgId, o.id), eq(fixedAssets.id, assetId)));
+      await logAudit({
+        action: "delete",
+        module: "items",
+        recordId: assetId,
+        recordLabel: asset.name,
+        detail: purchaseEntry ? `Purchase of ${(asset.purchaseCostCents / 100).toFixed(2)} dated ${purchaseEntry.date} reversed` : "No purchase had been recorded",
+      });
+      revalidatePath("/accounting/assets");
+      return { success: true as const };
+    });
+  } catch (err: any) {
+    return { error: err?.message || "Failed to delete asset" };
+  }
+}
+
+export async function updateAssetAction(assetId: number, formData: FormData): Promise<{ success?: true; error?: string }> {
+  { const __demo = await demoBlockedResult("editing assets"); if (__demo) return __demo; }
+  try {
+    await requirePerm("fixed_assets");
+    const o = await getOrg();
+    return await orgContext.run(o.id, async () => {
+      const { asset, purchaseEntry } = await loadChangeableAsset(o.id, assetId);
+      const f = parseAssetForm(formData);
+
+      // Only touch the ledger when something the purchase entry depends on
+      // changed — a rename shouldn't leave a reverse/re-post pair behind.
+      const ledgerChanged =
+        f.purchaseDate !== asset.purchaseDate ||
+        f.purchaseCostCents !== asset.purchaseCostCents ||
+        f.assetAccountId !== asset.assetAccountId ||
+        (f.paidFromBankAccountId ?? null) !== (asset.paidFromBankAccountId ?? null);
+
+      let purchaseJournalEntryId = asset.purchaseJournalEntryId;
+      if (ledgerChanged) {
+        await unpostAssetPurchase(o.id, asset, purchaseEntry, `Edited asset: ${asset.name}`);
+        purchaseJournalEntryId = f.paidFromBankAccountId ? await postAssetPurchase(o.id, asset.id, f) : null;
+      }
+
+      await db.update(fixedAssets).set({
+        name: f.name,
+        assetAccountId: f.assetAccountId,
+        depreciationAccountId: f.depreciationAccountId,
+        expenseAccountId: f.expenseAccountId,
+        purchaseDate: f.purchaseDate,
+        purchaseCostCents: f.purchaseCostCents,
+        salvageValueCents: f.salvageValueCents,
+        usefulLifeMonths: f.usefulLifeMonths,
+        paidFromBankAccountId: f.paidFromBankAccountId,
+        purchaseJournalEntryId,
+      }).where(and(eq(fixedAssets.orgId, o.id), eq(fixedAssets.id, assetId)));
+
+      await logAudit({
+        action: "update",
+        module: "items",
+        recordId: assetId,
+        recordLabel: f.name,
+        detail: ledgerChanged ? `Purchase re-posted: ${(f.purchaseCostCents / 100).toFixed(2)} dated ${f.purchaseDate}` : "Details only, ledger unchanged",
+      });
+      revalidatePath("/accounting/assets");
+      return { success: true as const };
+    });
+  } catch (err: any) {
+    return { error: err?.message || "Failed to update asset" };
+  }
 }
 
 /**
