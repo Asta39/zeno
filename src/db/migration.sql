@@ -1267,3 +1267,264 @@ CREATE TABLE IF NOT EXISTS promo_codes (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_promo_codes_org_code ON promo_codes (org_id, code);
 ALTER TABLE promo_codes ENABLE ROW LEVEL SECURITY;
+
+-- Marketing Phase 2: sending domain and link-in-bio on org; first tracked link on contacts.
+ALTER TABLE org ADD COLUMN IF NOT EXISTS email_domain TEXT;
+ALTER TABLE org ADD COLUMN IF NOT EXISTS email_domain_id TEXT;
+ALTER TABLE org ADD COLUMN IF NOT EXISTS email_domain_status TEXT;
+ALTER TABLE org ADD COLUMN IF NOT EXISTS email_domain_records TEXT;
+ALTER TABLE org ADD COLUMN IF NOT EXISTS email_from_name TEXT;
+ALTER TABLE org ADD COLUMN IF NOT EXISTS email_from_local TEXT;
+ALTER TABLE org ADD COLUMN IF NOT EXISTS email_reply_to TEXT;
+ALTER TABLE org ADD COLUMN IF NOT EXISTS bio_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE org ADD COLUMN IF NOT EXISTS bio_headline TEXT;
+ALTER TABLE org ADD COLUMN IF NOT EXISTS bio_text TEXT;
+ALTER TABLE org ADD COLUMN IF NOT EXISTS bio_form_id INTEGER;
+ALTER TABLE contacts ADD COLUMN IF NOT EXISTS first_link_id INTEGER;
+
+CREATE TABLE IF NOT EXISTS social_accounts (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  platform TEXT NOT NULL,
+  handle TEXT NOT NULL,
+  url TEXT,
+  owner_member_id INTEGER,
+  goal TEXT,
+  archived BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_social_accounts_org ON social_accounts (org_id);
+ALTER TABLE social_accounts ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS social_follower_counts (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  account_id INTEGER NOT NULL,
+  date TEXT NOT NULL,
+  followers INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_social_follower_counts_unique ON social_follower_counts (account_id, date);
+ALTER TABLE social_follower_counts ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS content_pillars (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  name TEXT NOT NULL,
+  color TEXT NOT NULL DEFAULT '#6366f1',
+  description TEXT,
+  archived BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_content_pillars_org ON content_pillars (org_id);
+ALTER TABLE content_pillars ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS social_posts (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  account_id INTEGER,
+  title TEXT NOT NULL,
+  format TEXT,
+  pillar_id INTEGER,
+  caption TEXT,
+  link TEXT,
+  asset_ids TEXT,
+  marketing_campaign_id INTEGER,
+  status TEXT NOT NULL DEFAULT 'idea',
+  assignee_member_id INTEGER,
+  plan_date TEXT,
+  plan_time TEXT,
+  posted_at TEXT,
+  post_url TEXT,
+  paid BOOLEAN NOT NULL DEFAULT FALSE,
+  review_note TEXT,
+  approved_by_member_id INTEGER,
+  approved_at TEXT,
+  created_by_member_id INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  reach INTEGER,
+  impressions INTEGER,
+  views INTEGER,
+  likes INTEGER,
+  comments INTEGER,
+  shares INTEGER,
+  saves INTEGER,
+  profile_visits INTEGER,
+  link_clicks INTEGER,
+  messages INTEGER,
+  leads INTEGER,
+  metrics_updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_social_posts_org_date ON social_posts (org_id, plan_date);
+ALTER TABLE social_posts ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS marketing_assets (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  url TEXT,
+  storage_path TEXT,
+  text_value TEXT,
+  mime TEXT,
+  bytes INTEGER,
+  created_by_member_id INTEGER,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_marketing_assets_org ON marketing_assets (org_id);
+ALTER TABLE marketing_assets ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS tracked_links (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  code TEXT NOT NULL,
+  label TEXT NOT NULL,
+  destination TEXT NOT NULL,
+  source TEXT,
+  medium TEXT,
+  marketing_campaign_id INTEGER,
+  social_post_id INTEGER,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tracked_links_code ON tracked_links (code);
+CREATE INDEX IF NOT EXISTS idx_tracked_links_org ON tracked_links (org_id);
+ALTER TABLE tracked_links ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS tracked_link_clicks (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  link_id INTEGER NOT NULL,
+  at TEXT NOT NULL,
+  device TEXT,
+  referrer TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_tracked_link_clicks_org ON tracked_link_clicks (org_id, link_id);
+ALTER TABLE tracked_link_clicks ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS lead_forms (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  slug TEXT NOT NULL,
+  title TEXT NOT NULL,
+  intro TEXT,
+  ask_email BOOLEAN NOT NULL DEFAULT TRUE,
+  require_email BOOLEAN NOT NULL DEFAULT FALSE,
+  ask_company BOOLEAN NOT NULL DEFAULT FALSE,
+  ask_message BOOLEAN NOT NULL DEFAULT TRUE,
+  ask_source BOOLEAN NOT NULL DEFAULT TRUE,
+  consent_text TEXT,
+  thank_you TEXT,
+  marketing_campaign_id INTEGER,
+  assign_member_id INTEGER,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_lead_forms_org_slug ON lead_forms (org_id, slug);
+ALTER TABLE lead_forms ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS lead_form_submissions (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  form_id INTEGER NOT NULL,
+  contact_id INTEGER NOT NULL,
+  link_id INTEGER,
+  new_contact BOOLEAN NOT NULL,
+  utm_source TEXT,
+  utm_medium TEXT,
+  utm_campaign TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_lead_form_submissions_org ON lead_form_submissions (org_id, form_id);
+ALTER TABLE lead_form_submissions ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS bio_links (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  tracked_link_id INTEGER NOT NULL,
+  label TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  active BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE INDEX IF NOT EXISTS idx_bio_links_org ON bio_links (org_id);
+ALTER TABLE bio_links ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS email_campaigns (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  name TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  subject_b TEXT,
+  body TEXT NOT NULL,
+  audience_type TEXT NOT NULL,
+  audience_key TEXT,
+  marketing_campaign_id INTEGER,
+  promo_code_id INTEGER,
+  status TEXT NOT NULL DEFAULT 'draft',
+  recipients INTEGER NOT NULL DEFAULT 0,
+  sent_count INTEGER NOT NULL DEFAULT 0,
+  failed_count INTEGER NOT NULL DEFAULT 0,
+  sent_at TEXT,
+  created_by_member_id INTEGER,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_email_campaigns_org ON email_campaigns (org_id);
+ALTER TABLE email_campaigns ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS marketing_sequences (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  name TEXT NOT NULL,
+  trigger TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT FALSE,
+  activated_at TEXT,
+  marketing_campaign_id INTEGER,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_marketing_sequences_org ON marketing_sequences (org_id);
+ALTER TABLE marketing_sequences ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS sequence_steps (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  sequence_id INTEGER NOT NULL,
+  step_order INTEGER NOT NULL,
+  delay_days INTEGER NOT NULL DEFAULT 0,
+  channel TEXT NOT NULL,
+  subject TEXT,
+  body TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sequence_steps_seq ON sequence_steps (sequence_id);
+ALTER TABLE sequence_steps ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS sequence_enrollments (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  sequence_id INTEGER NOT NULL,
+  contact_id INTEGER NOT NULL,
+  enrolled_at TEXT NOT NULL,
+  next_step INTEGER NOT NULL DEFAULT 0,
+  next_due TEXT,
+  status TEXT NOT NULL DEFAULT 'active'
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sequence_enrollments_unique ON sequence_enrollments (sequence_id, contact_id);
+CREATE INDEX IF NOT EXISTS idx_sequence_enrollments_due ON sequence_enrollments (org_id, status, next_due);
+ALTER TABLE sequence_enrollments ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS marketing_sends (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  channel TEXT NOT NULL,
+  email_campaign_id INTEGER,
+  sequence_step_id INTEGER,
+  contact_id INTEGER NOT NULL,
+  to_address TEXT NOT NULL,
+  variant TEXT,
+  status TEXT NOT NULL,
+  provider_id TEXT,
+  error TEXT,
+  sent_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_marketing_sends_campaign ON marketing_sends (org_id, email_campaign_id);
+CREATE INDEX IF NOT EXISTS idx_marketing_sends_contact ON marketing_sends (org_id, contact_id);
+ALTER TABLE marketing_sends ENABLE ROW LEVEL SECURITY;

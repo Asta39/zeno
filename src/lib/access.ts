@@ -20,6 +20,7 @@ export const MODULES: { key: string; label: string }[] = [
   { key: "contacts", label: "Customers & Vendors" },
   { key: "campaigns", label: "Campaigns (bulk SMS to a customer group)" },
   { key: "marketing", label: "Marketing hub (campaigns, promo codes, customer segments, marketing KPIs)" },
+  { key: "marketing_approve", label: "Approve social posts (marketers submit posts for review; this role approves or sends them back)" },
   { key: "marketing_financials", label: "Marketing money only (marketing spend, budgets, revenue from campaigns, cost per customer, ROI), without the rest of the books" },
   { key: "pipeline", label: "Deals pipeline" },
   { key: "quotes", label: "Quotes" },
@@ -52,7 +53,7 @@ const ALL = MODULES.map((m) => m.key);
 
 export const DEFAULT_ROLE_PERMS: Record<Role, string[]> = {
   admin: ALL,
-  accountant: ALL.filter((k) => !["staff", "settings", "can_payout"].includes(k)),
+  accountant: ALL.filter((k) => !["staff", "settings", "can_payout", "marketing_approve"].includes(k)),
   sales: ["dashboard", "dashboard_metrics", "financials", "contacts", "pipeline", "quotes", "quote_templates", "invoices", "invoice_templates", "credit_notes", "items", "expense_claims", "leave_requests"],
   hr: ["dashboard", "dashboard_metrics", "financials", "contacts", "reports", "payroll", "expense_claims", "leave_requests", "announcements"],
   inventory: ["dashboard", "dashboard_metrics", "financials", "items", "purchase_orders", "bills", "contacts", "expense_claims", "leave_requests"],
