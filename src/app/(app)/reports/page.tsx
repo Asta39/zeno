@@ -23,6 +23,7 @@ const reports = [
   {
     group: "Performance",
     items: [
+      { href: "/reports/kpis", icon: "chart-bar" as AppIconName, title: "KPI Scorecard", body: "26 key numbers, from revenue to debtor days, against the previous period." },
       { href: "/reports/pnl", icon: "dollar" as AppIconName, title: "Profit & Loss", body: "Income minus spending — did you make money?" },
       { href: "/reports/income-expense", icon: "trending-up" as AppIconName, title: "Income vs Expense", body: "Monthly breakdown over the last 12 months." },
       { href: "/reports/cash-flow", icon: "wallet" as AppIconName, title: "Cash Flow Statement", body: "Simplified cash movement grouped by activity." },
