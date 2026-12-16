@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isGsm7, smsParts, worstCase, withOptOut, costLine, textable, OPT_OUT_PLACEHOLDER, campaignStatusAfterBatch, renderForRecipient, sendStatus } from "../sms-marketing";
+import { isGsm7, smsParts, worstCase, withOptOut, costLine, textable, OPT_OUT_PLACEHOLDER, campaignStatusAfterBatch, renderForRecipient, sendStatus, openQuoteContacts } from "../sms-marketing";
 import { signShortOptOut, verifyShortOptOut } from "../unsubscribe-token";
 
 test("smsParts: GSM-7 is 160 in one part, 153 per part after that", () => {
@@ -211,4 +211,18 @@ test("sendStatus: a timed-out send is 'unknown' (it may have been delivered), ne
   assert.equal(sendStatus({ ok: true, providerRef: "m1" }), "sent");
   assert.equal(sendStatus({ ok: false, error: "Advanta error (500)" }), "failed");
   assert.equal(sendStatus({ ok: false, error: "The operation was aborted due to timeout", uncertain: true }), "unknown");
+});
+
+test("openQuoteContacts: customers with a quote in Quote sent, minus anyone followed up about one in the last 6 days", () => {
+  const today = "2026-12-16";
+  const oq = (id: number, contactId: number, validUntil: string | null = "2027-01-10") => ({ id, contactId, date: "2026-12-01", status: "open", validUntil });
+  const quotes = [
+    oq(1, 10), oq(2, 10), // 10: quote 1 was followed up 2 days ago → left out
+    oq(3, 11), // 11: followed up 6 days ago → back in
+    oq(4, 12, "2026-12-15"), // 12: only an expired quote → not in Quote sent
+    oq(5, 13), // 13: no follow-up on this open quote
+  ];
+  const last = new Map([[1, "2026-12-14"], [3, "2026-12-10"]]);
+  assert.deepEqual(openQuoteContacts(quotes, last, today).sort(), [11, 13]);
+  assert.deepEqual(openQuoteContacts(quotes, new Map(), today).sort(), [10, 11, 13]);
 });

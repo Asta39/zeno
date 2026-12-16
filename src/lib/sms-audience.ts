@@ -1,6 +1,7 @@
 /**
  * Server-only: who a marketing SMS campaign goes to. Customers (not archived)
- * narrowed to everyone, a group, a segment or those with an open quote, then
+ * narrowed to everyone, a group, a segment or those with an open quote (not
+ * followed up about it in the last NUDGE_DAYS), then
  * `textable` drops opted-out contacts (and any number an opted-out contact
  * anywhere in the org holds), invalid phones and repeated numbers.
  *
@@ -8,12 +9,12 @@
  * audience. Call inside withOrg (segments read the current org).
  */
 import "server-only";
-import { db, contacts, documents } from "@/db";
-import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { db, contacts, documents, marketingSends } from "@/db";
+import { and, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { audienceContactIds } from "@/lib/marketing-mailer";
-import { quoteColumn, type BoardQuote } from "@/lib/deals-board";
+import { NUDGE_DAYS, FOLLOWED_UP_STATUSES } from "@/lib/deals-board";
 import { nairobiDateISO } from "@/lib/timezone";
-import { textable, type TextableResult } from "@/lib/sms-marketing";
+import { textable, openQuoteContacts, type TextableResult } from "@/lib/sms-marketing";
 import { normalizeKePhone } from "@/lib/sms/phone";
 
 export type SmsAudienceType = "all" | "group" | "segment" | "open_quote";
@@ -21,27 +22,36 @@ export type { SmsRecipient } from "@/lib/sms-marketing";
 
 /**
  * Customers with at least one quote in the Deals board's "Quote sent" column
- * today: open and not past its valid-until date (Nairobi calendar day).
+ * today (open and not past its valid-until date, Nairobi calendar day), less
+ * anyone followed up about one of those quotes in the last NUDGE_DAYS.
  */
 async function openQuoteContactIds(orgId: number): Promise<number[]> {
   const today = nairobiDateISO();
   const rows = await db
-    .select({ id: documents.id, contactId: documents.contactId, date: documents.date, validUntil: documents.dueDate, status: documents.status })
+    .select({ id: documents.id, contactId: sql<number>`${documents.contactId}`, date: documents.date, validUntil: documents.dueDate, status: documents.status })
     .from(documents)
     .where(and(
       eq(documents.orgId, orgId), eq(documents.type, "quote"), eq(documents.isTemplate, false),
       eq(documents.status, "open"), isNotNull(documents.contactId),
     ));
-  const ids = new Set<number>();
-  for (const r of rows) {
-    // Only status and validUntil decide an open quote's column; the rest is filler.
-    const q: BoardQuote = {
-      id: r.id, number: "", contactId: r.contactId!, contactName: "", date: r.date, validUntil: r.validUntil,
-      status: r.status, decidedAt: null, netCents: 0, campaignId: null, ownerIds: [], invoice: null,
-    };
-    if (quoteColumn(q, today)?.column === "sent") ids.add(r.contactId!);
+  if (!rows.length) return [];
+  // The last follow-up on each of these quotes (sent, going out or unanswered),
+  // one extra day back: the cut is made on Nairobi calendar days.
+  const since = new Date(Date.now() - (NUDGE_DAYS + 1) * 86_400_000).toISOString();
+  const quoteIds = rows.map((r) => r.id);
+  const last = new Map<number, string>();
+  for (let i = 0; i < quoteIds.length; i += 1000) {
+    const sends = await db
+      .select({ quoteId: marketingSends.quoteId, at: sql<string>`max(${marketingSends.sentAt})` })
+      .from(marketingSends)
+      .where(and(
+        eq(marketingSends.orgId, orgId), inArray(marketingSends.quoteId, quoteIds.slice(i, i + 1000)),
+        inArray(marketingSends.status, [...FOLLOWED_UP_STATUSES]), gte(marketingSends.sentAt, since),
+      ))
+      .groupBy(marketingSends.quoteId);
+    for (const s of sends) if (s.quoteId !== null && s.at) last.set(s.quoteId, nairobiDateISO(new Date(s.at)));
   }
-  return [...ids];
+  return openQuoteContacts(rows, last, today);
 }
 
 /**

@@ -110,6 +110,14 @@ export function quoteColumn(q: BoardQuote, today: string): { column: Exclude<Col
 /** Quote statuses that move a contact off New leads. Draft, void and merged quotes don't. */
 export const LIVE_QUOTE = new Set(["open", "accepted", "declined", "converted", "issuing", "converting"]);
 
+/**
+ * Someone already texted about this quote within NUDGE_DAYS (Nairobi days),
+ * e.g. a manual follow-up from Deals: an automatic step is skipped and the
+ * open-quote SMS audience leaves the customer out. Same window as the manual
+ * Send follow-up.
+ */
+export const followedUpRecently = (lastSentOn: string | null, today: string) => !!lastSentOn && addDays(lastSentOn, NUDGE_DAYS) > today;
+
 /** A customer added in the last 30 days with no invoice and no live quote. */
 export function isNewLead(l: BoardLead, today: string): boolean {
   if (l.hasInvoice) return false;

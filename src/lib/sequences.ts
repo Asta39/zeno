@@ -3,7 +3,6 @@
  * someone leaves, and whether a step may go to them. Pure, so it's tested.
  */
 import { addDays } from "@/lib/email-marketing";
-import { NUDGE_DAYS } from "@/lib/deals-board";
 
 export const SEQUENCE_TRIGGERS = [
   { key: "new_lead", label: "A new lead is added", hint: "A customer contact added after you turn this on (by hand or through a form) who hasn't bought yet. They leave the moment they buy.", stopsOnPurchase: true },
@@ -131,12 +130,8 @@ export function quoteSchedule(quoteDate: string, today: string, steps: { delayDa
   return null;
 }
 
-/**
- * Someone already texted about this quote within NUDGE_DAYS (Nairobi days),
- * e.g. a manual follow-up from Deals: the automatic step is skipped. Same
- * window as the manual Send follow-up.
- */
-export const followedUpRecently = (lastSentOn: string | null, today: string) => !!lastSentOn && addDays(lastSentOn, NUDGE_DAYS) > today;
+/** Kept here too: the runner and its tests read it from the sequence rules. */
+export { followedUpRecently } from "@/lib/deals-board";
 
 /** Fill {quote_number}; the other merge fields are left for applyMerge. */
 export const withQuoteNumber = (text: string, number: string) => text.replace(/\{quote_number\}/g, number);

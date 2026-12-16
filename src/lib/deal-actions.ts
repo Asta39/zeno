@@ -45,7 +45,7 @@ async function loadQuotes(access: Access, quoteIds: number[]) {
   return db
     .select({
       id: documents.id, number: documents.number, status: documents.status, date: documents.date, validUntil: documents.dueDate,
-      contactId: documents.contactId, name: contacts.displayName, phone: contacts.phone, consent: contacts.marketingConsent,
+      contactId: documents.contactId, name: contacts.displayName, phone: contacts.phone, consent: contacts.marketingConsent, archived: contacts.archived,
     })
     .from(documents)
     .leftJoin(contacts, and(eq(documents.contactId, contacts.id), eq(contacts.orgId, orgId)))
@@ -86,7 +86,9 @@ function notWaiting(q: QuoteRow, today: string): string | null {
 function canText(q: QuoteRow, smsReady: boolean, blocked: ReadonlySet<string>): { to: string | null; reason: string | null } {
   const to = q.phone ? normalizeKePhone(q.phone) : null;
   if (!smsReady) return { to, reason: "SMS isn't set up" };
-  if (q.contactId === null || q.name === null || !to) return { to, reason: "No phone number" };
+  if (q.contactId === null || q.name === null) return { to, reason: "No phone number" };
+  if (q.archived) return { to, reason: "This customer is archived" };
+  if (!to) return { to, reason: "No phone number" };
   if (q.consent === "opted_out") return { to, reason: "They opted out" };
   // Another contact with this number opted out: the person behind it said no.
   if (blocked.has(to)) return { to, reason: "This number opted out" };

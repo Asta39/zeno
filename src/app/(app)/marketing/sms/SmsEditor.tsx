@@ -11,6 +11,7 @@ import type { SmsAudienceType } from "@/lib/sms-audience";
 import { MERGE_FIELDS, applyMerge } from "@/lib/email-marketing";
 import { smsParts, worstCase, withOptOut, costLine, isGsm7, MAX_SMS_PARTS } from "@/lib/sms-marketing";
 import { submitForm } from "@/lib/form-submit";
+import { NUDGE_DAYS } from "@/lib/deals-board";
 import { field, labelCls, primaryBtn, quietBtn } from "../social/styles";
 import { SendProgress, type SmsCounts } from "./SendProgress";
 
@@ -21,7 +22,7 @@ const AUDIENCES: { value: SmsAudienceType; label: string; hint: string }[] = [
   { value: "all", label: "Everyone", hint: "Every customer with a mobile number who hasn't opted out" },
   { value: "group", label: "A customer group", hint: "" },
   { value: "segment", label: "A segment", hint: "" },
-  { value: "open_quote", label: "People with an open quote", hint: "Customers with a quote sent and still waiting for an answer" },
+  { value: "open_quote", label: "People with an open quote", hint: `Customers with a quote sent and still waiting for an answer, unless they got a follow-up about it in the last ${NUDGE_DAYS} days` },
 ];
 
 /** GSM extension characters take two of the 160 (or 153) places. */

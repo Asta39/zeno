@@ -6,6 +6,7 @@
 import { applyMerge } from "@/lib/email-marketing";
 import { normalizeKePhone } from "@/lib/sms/phone";
 import type { SmsResult } from "@/lib/sms";
+import { followedUpRecently, quoteColumn } from "@/lib/deals-board";
 
 /** GSM 03.38 default alphabet (one septet each). ESC itself isn't typeable, so it's left out. */
 const GSM_BASIC = new Set(
@@ -127,6 +128,33 @@ export function textable(
  */
 export function sendStatus(r: SmsResult): "sent" | "failed" | "unknown" {
   return r.ok ? "sent" : r.uncertain ? "unknown" : "failed";
+}
+
+/**
+ * Who the "open quote" audience reaches: customers with a quote in the Deals
+ * board's Quote sent column today (open, not past its valid-until date),
+ * minus anyone followed up about one of those quotes in the last NUDGE_DAYS
+ * (manually or by a sequence), so a promo doesn't land on top of a follow-up.
+ * `lastFollowUpOn` maps quote id → Nairobi date of its last follow-up.
+ */
+export function openQuoteContacts(
+  quotes: { id: number; contactId: number; date: string; status: string; validUntil: string | null }[],
+  lastFollowUpOn: ReadonlyMap<number, string>,
+  today: string,
+): number[] {
+  const waiting = new Set<number>();
+  const nudged = new Set<number>();
+  for (const q of quotes) {
+    // Only status and validUntil decide an open quote's column; the rest is filler.
+    const placed = quoteColumn({
+      id: q.id, number: "", contactId: q.contactId, contactName: "", date: q.date, validUntil: q.validUntil,
+      status: q.status, decidedAt: null, netCents: 0, campaignId: null, ownerIds: [], invoice: null,
+    }, today);
+    if (placed?.column !== "sent") continue;
+    waiting.add(q.contactId);
+    if (followedUpRecently(lastFollowUpOn.get(q.id) ?? null, today)) nudged.add(q.contactId);
+  }
+  return [...waiting].filter((id) => !nudged.has(id));
 }
 
 /** Recipients one `sendSmsBatchAction` call claims and texts. */
