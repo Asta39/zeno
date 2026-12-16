@@ -16,6 +16,14 @@ export async function saveSmsSettingsAction(formData: FormData) {
     const o = await getOrg();
 
     const enabled = formData.get("enabled") === "on";
+    // Optional, in KSh with up to 2 decimals; stored as cents. Blank clears it.
+    const priceRaw = String(formData.get("pricePerSms") ?? "").trim().replace(/,/g, "");
+    let pricePerSmsCents: number | null = null;
+    if (priceRaw) {
+      const price = Number(priceRaw);
+      if (!Number.isFinite(price) || price < 0 || price > 100) return { error: "Enter the price per SMS in KSh, e.g. 0.80" };
+      pricePerSmsCents = Math.round(price * 100);
+    }
     const config: any = {
       apiKey: formData.get("apiKey") as string,
       partnerId: formData.get("partnerId") as string,
@@ -42,6 +50,7 @@ export async function saveSmsSettingsAction(formData: FormData) {
       await db.update(smsSettings).set({
         enabled,
         configJson,
+        pricePerSmsCents,
         updatedAt: new Date().toISOString(),
       }).where(eq(smsSettings.id, existing.id));
     } else {
@@ -50,11 +59,13 @@ export async function saveSmsSettingsAction(formData: FormData) {
         provider: "advanta",
         enabled,
         configJson,
+        pricePerSmsCents,
         createdAt: new Date().toISOString(),
       });
     }
 
     revalidatePath("/settings/sms");
+    revalidatePath("/marketing/sms", "layout");
     return { success: true };
   });
 }

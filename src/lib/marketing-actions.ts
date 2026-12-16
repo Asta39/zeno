@@ -208,7 +208,7 @@ export async function saveSegmentAsGroupAction(key: SegmentKey | "win_back"): Pr
       });
       await logAudit({ action: "update", module: "marketing", recordId: group.id, recordLabel: name, detail: `${ids.length} customers` });
       revalidatePath("/marketing", "layout");
-      revalidatePath("/campaigns");
+      revalidatePath("/marketing/sms");
       return { groupId: group.id, members: ids.length, name };
     }, { requireWrite: true });
   } catch (e) {

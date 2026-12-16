@@ -6,7 +6,7 @@ import { saveSmsSettingsAction, sendTestSmsAction } from "./actions";
 
 const inputCls = "w-full h-10 px-3 rounded-lg border border-[var(--color-ink-200)] focus:border-[var(--color-brand-500)] outline-none text-sm";
 
-export function SmsSettingsForm({ settings }: { settings: { enabled: boolean; hasSecrets: boolean; senderId: string } }) {
+export function SmsSettingsForm({ settings }: { settings: { enabled: boolean; hasSecrets: boolean; senderId: string; pricePerSmsCents: number | null } }) {
   const [loading, setLoading] = useState(false);
   const [testPhone, setTestPhone] = useState("");
   const [testing, setTesting] = useState(false);
@@ -62,6 +62,12 @@ export function SmsSettingsForm({ settings }: { settings: { enabled: boolean; ha
           <div>
             <label className="block text-sm font-medium mb-1">API Key</label>
             <input name="apiKey" type="password" placeholder={settings.hasSecrets ? "Masked" : "From Advanta portal"} className={inputCls} />
+          </div>
+          <div>
+            <label htmlFor="sms_price" className="block text-sm font-medium mb-1">Price per SMS (KSh) <span className="font-normal text-[var(--color-ink-400)]">optional</span></label>
+            <input id="sms_price" name="pricePerSms" type="number" inputMode="decimal" min="0" max="100" step="0.01"
+              defaultValue={settings.pricePerSmsCents != null ? (settings.pricePerSmsCents / 100).toFixed(2) : ""} placeholder="e.g. 0.80" className={inputCls} />
+            <p className="mt-1 text-xs text-[var(--color-ink-500)]">What Advanta charges you for one SMS. Marketing → SMS uses it to show what a campaign will cost before you send.</p>
           </div>
         </div>
         <div className="flex justify-end">

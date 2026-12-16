@@ -18,7 +18,7 @@ export const MODULES: { key: string; label: string }[] = [
   { key: "dashboard_metrics", label: "Own metrics only (dashboard shows just their documents)" },
   { key: "financials", label: "See money figures & amounts (Home dashboard KPIs/chart, contact balances & profitability)" },
   { key: "contacts", label: "Customers & Vendors" },
-  { key: "campaigns", label: "Campaigns (bulk SMS to a customer group)" },
+  { key: "campaigns", label: "SMS campaigns (Marketing → SMS)" },
   { key: "marketing", label: "Marketing hub (campaigns, promo codes, customer segments, marketing KPIs)" },
   { key: "marketing_approve", label: "Approve social posts (marketers submit posts for review; this role approves or sends them back)" },
   { key: "marketing_financials", label: "Marketing money only (marketing spend, budgets, revenue from campaigns, cost per customer, ROI), without the rest of the books" },

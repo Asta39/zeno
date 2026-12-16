@@ -31,8 +31,10 @@ export function DomainBanner({ status, domain }: { status: string | null; domain
   );
 }
 
-export function audienceLabel(type: string, key: string | null, groups: { id: number; name: string }[], segments: readonly { key: string; name: string }[]) {
+/** `allLabel` names the "all" audience: email reaches only people who agreed, SMS everyone who hasn't opted out. */
+export function audienceLabel(type: string, key: string | null, groups: { id: number; name: string }[], segments: readonly { key: string; name: string }[], allLabel = "All customers who agreed to marketing") {
   if (type === "group") return `Group: ${groups.find((g) => String(g.id) === key)?.name ?? "deleted group"}`;
   if (type === "segment") return key === "win_back" ? "Segment: Win-back (at risk, needs attention, lapsed)" : `Segment: ${segments.find((s) => s.key === key)?.name ?? key}`;
-  return "All customers who agreed to marketing";
+  if (type === "open_quote") return "People with an open quote";
+  return allLabel;
 }

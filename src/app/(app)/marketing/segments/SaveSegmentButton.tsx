@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { saveSegmentAsGroupAction } from "@/lib/marketing-actions";
 import type { SegmentKey } from "@/lib/marketing-data";
 
-/** Saves the segment as a customer group and points at SMS campaigns. */
+/** Saves the segment as a customer group and points at a new SMS to it. */
 export function SaveSegmentButton({ segment, canSms }: { segment: SegmentKey | "win_back"; canSms: boolean }) {
   const [pending, start] = useTransition();
   const [done, setDone] = useState<string | null>(null);
@@ -29,7 +29,7 @@ export function SaveSegmentButton({ segment, canSms }: { segment: SegmentKey | "
       {done && (
         <span className="text-[12.5px] text-[var(--color-good)]">
           {done}{" "}
-          {canSms && <Link href="/campaigns" className="font-medium underline">Send them an SMS</Link>}
+          {canSms && <Link href={`/marketing/sms/new?audience=segment&key=${segment}`} className="font-medium underline">Send them an SMS</Link>}
         </span>
       )}
       {error && <span className="text-[12.5px] text-[var(--color-bad)]">{error}</span>}

@@ -31,6 +31,7 @@ export default async function SmsSettingsPage() {
             enabled: row?.enabled ?? false,
             hasSecrets: !!row?.configJson,
             senderId: conf?.senderId || "",
+            pricePerSmsCents: row?.pricePerSmsCents ?? null,
           }}
         />
       </div>
