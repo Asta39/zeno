@@ -22,6 +22,7 @@ export function SequenceEditor({ initial, campaigns, promos, locked }: { initial
   });
   const removeStep = (i: number) => setV((s) => ({ ...s, steps: s.steps.filter((_, k) => k !== i) }));
   const trig = triggerOf(v.trigger);
+  const forQuote = v.trigger === "quote_sent";
 
   return (
     <form
@@ -86,13 +87,14 @@ export function SequenceEditor({ initial, campaigns, promos, locked }: { initial
               <input className={field + " mb-2"} value={s.subject ?? ""} onChange={(e) => setStep(i, { subject: e.target.value })} placeholder="Subject" />
             )}
             <textarea className={field + ` ${s.channel === "email" ? "min-h-[140px]" : "min-h-[72px]"}`} value={s.body} onChange={(e) => setStep(i, { body: e.target.value })} placeholder={s.channel === "sms" ? "Hi {first_name}, …" : "Hi {first_name},\n\n…"} />
+            {s.channel === "email" && forQuote && <p className="text-[11.5px] mt-1 text-[var(--color-ink-500)]">Email steps only reach customers who agreed to marketing email. Most quote follow-ups go out by SMS.</p>}
             {s.channel === "sms" && <div className={`text-[11.5px] mt-1 ${s.body.length > SMS_MAX ? "text-[var(--color-bad)]" : "text-[var(--color-ink-400)]"}`}>{s.body.length}/{SMS_MAX} · {s.body.length > 160 ? "2 SMS" : "1 SMS"} before names are filled in</div>}
           </li>
         ))}
       </ol>
       <div className="flex flex-wrap items-center gap-3 text-[12px] text-[var(--color-ink-500)]">
         {v.steps.length < MAX_STEPS && <button type="button" onClick={addStep} className={quietBtn}>Add message</button>}
-        <span>Merge fields: {MERGE_FIELDS.map((m) => `{${m.key}}`).join(" ")}</span>
+        <span>Merge fields: {[...MERGE_FIELDS.map((m) => `{${m.key}}`), ...(forQuote ? ["{quote_number}"] : [])].join(" ")}</span>
       </div>
       <p className="text-[11.5px] text-[var(--color-ink-400)]">Email goes only to people who agreed to marketing. SMS skips anyone who opted out. Everyone gets at most one message a day from a follow-up.</p>
       {error && <p className="text-[12.5px] text-[var(--color-bad)]">{error}</p>}

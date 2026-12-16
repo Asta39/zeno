@@ -10,7 +10,7 @@ import { logAudit } from "@/lib/audit";
 import { nowISO } from "@/lib/money";
 import { getOrgSmsConfig } from "@/lib/sms";
 import { senderFor } from "@/lib/marketing-mailer";
-import { triggerOf, validateSteps, type StepInput } from "@/lib/sequences";
+import { triggerOf, validateSteps, quoteFieldMisused, type StepInput } from "@/lib/sequences";
 import { unfilledFields } from "@/lib/email-marketing";
 
 type Result<T = object> = ({ error?: undefined } & T) | { error: string };
@@ -42,7 +42,7 @@ export async function saveSequenceAction(input: SequenceInput): Promise<Result<{
       if (!name) throw new Error("Give it a name");
       if (!triggerOf(input.trigger)) throw new Error("Pick what starts it");
       const steps = input.steps.map((s) => ({ ...s, delayDays: Math.round(Number(s.delayDays)), subject: s.channel === "email" ? s.subject?.trim() || null : null, body: s.body.trim() }));
-      const bad = validateSteps(steps);
+      const bad = validateSteps(steps) ?? quoteFieldMisused(input.trigger, steps);
       if (bad) throw new Error(bad);
       if (input.marketingCampaignId) {
         const [c] = await db.select({ id: marketingCampaigns.id }).from(marketingCampaigns).where(and(eq(marketingCampaigns.orgId, orgId), eq(marketingCampaigns.id, input.marketingCampaignId)));

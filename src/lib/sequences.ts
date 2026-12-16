@@ -9,6 +9,7 @@ export const SEQUENCE_TRIGGERS = [
   { key: "first_purchase", label: "Someone buys for the first time", hint: "Their first invoice is dated after you turn this on. Good for a thank-you and a second-order nudge.", stopsOnPurchase: false },
   { key: "lapsed_60", label: "A customer hasn't bought for 60 days", hint: "Someone who has bought before reaches 60 days since their last invoice. They leave when they buy again.", stopsOnPurchase: true },
   { key: "lapsed_90", label: "A customer hasn't bought for 90 days", hint: "As above, at 90 days.", stopsOnPurchase: true },
+  { key: "quote_sent", label: "A quote is sent", hint: "Their quote is sent after you turn this on. They leave once it's accepted, declined, invoiced or expires.", stopsOnPurchase: false },
 ] as const;
 export type TriggerKey = (typeof SEQUENCE_TRIGGERS)[number]["key"];
 export const triggerOf = (key: string) => SEQUENCE_TRIGGERS.find((t) => t.key === key);
@@ -67,6 +68,45 @@ export function whoJoins(trigger: string, activatedAt: string, today: string, pe
   return out;
 }
 
+export interface QuoteFacts { id: number; number: string; contactId: number; date: string; status: string; validUntil: string | null }
+
+/** Still waiting on the customer: sent ("open") and not past its valid-until date. */
+export function quoteStillOpen(q: QuoteFacts | undefined, today: string): boolean {
+  return !!q && q.status === "open" && (!q.validUntil || q.validUntil >= today);
+}
+
+/**
+ * Quote follow-ups to start today, one per quote. Only quotes dated from the
+ * day the sequence was turned on (and not in the future) that are still open.
+ * A customer already in an active follow-up of this sequence isn't added
+ * again, and one with several open quotes starts with the oldest, so nobody
+ * gets two streams at once. Quotes that already had a follow-up in this
+ * sequence (`enrolledQuoteIds`) are passed over, so the next one can start.
+ */
+export function quoteJoins(
+  activatedAt: string, today: string, quotes: QuoteFacts[], activeContactIds: Set<number>, enrolledQuoteIds: Set<number> = new Set(),
+): { contactId: number; quoteId: number }[] {
+  const since = activatedAt.slice(0, 10);
+  const oldest = new Map<number, QuoteFacts>();
+  for (const q of quotes) {
+    if (!quoteStillOpen(q, today) || q.date < since || q.date > today) continue;
+    if (activeContactIds.has(q.contactId) || enrolledQuoteIds.has(q.id)) continue;
+    const cur = oldest.get(q.contactId);
+    if (!cur || q.date < cur.date || (q.date === cur.date && q.id < cur.id)) oldest.set(q.contactId, q);
+  }
+  return [...oldest.values()].map((q) => ({ contactId: q.contactId, quoteId: q.id }));
+}
+
+/** Fill {quote_number}; the other merge fields are left for applyMerge. */
+export const withQuoteNumber = (text: string, number: string) => text.replace(/\{quote_number\}/g, number);
+
+/** {quote_number} only means something when a quote started the follow-up. */
+export function quoteFieldMisused(trigger: string, steps: StepInput[]): string | null {
+  if (trigger === "quote_sent") return null;
+  const used = steps.some((s) => /\{quote_number\}/.test(`${s.subject ?? ""} ${s.body}`));
+  return used ? "{quote_number} only works when the follow-up starts with \"A quote is sent\"" : null;
+}
+
 /** The date a step is due: its day counts from the day they joined. */
 export const dueDate = (enrolledAt: string, step: { delayDays: number }) => addDays(enrolledAt.slice(0, 10), step.delayDays);
 
@@ -109,6 +149,13 @@ export const SEQUENCE_TEMPLATES: { key: string; name: string; trigger: TriggerKe
     steps: [
       { channel: "email", delayDays: 1, subject: "Thank you, {first_name}", body: "Hi {first_name},\n\nThank you for your first order with {business}. If anything wasn't right, reply and tell us; we'll fix it.\n\n{business}" },
       { channel: "sms", delayDays: 21, subject: null, body: "Hi {first_name}, ready for your next order? Use {promo_code} for 10% off this month. {business}" },
+    ],
+  },
+  {
+    key: "quote-follow-up", name: "Follow up a sent quote", trigger: "quote_sent",
+    steps: [
+      { channel: "sms", delayDays: 3, subject: null, body: "Hi {first_name}, just checking you got quote {quote_number} from {business}. Any questions, reply here or call us." },
+      { channel: "sms", delayDays: 7, subject: null, body: "Hi {first_name}, quote {quote_number} from {business} is still open. Shall we go ahead? Reply here and we'll get started." },
     ],
   },
   {

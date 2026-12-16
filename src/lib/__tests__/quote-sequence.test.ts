@@ -1,0 +1,80 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { quoteJoins, quoteStillOpen, withQuoteNumber, quoteFieldMisused, triggerOf, shouldLeave, SEQUENCE_TEMPLATES, validateSteps, type QuoteFacts } from "../sequences";
+
+const TODAY = "2026-12-16";
+const ON = "2026-12-10T08:30:00.000Z"; // the sequence was switched on
+const q = (o: Partial<QuoteFacts>): QuoteFacts => ({ id: 1, number: "QT-0001", contactId: 10, date: "2026-12-12", status: "open", validUntil: "2027-01-11", ...o });
+
+test("quote_sent is a trigger that doesn't stop on a purchase", () => {
+  const t = triggerOf("quote_sent");
+  assert.ok(t);
+  assert.equal(t.label, "A quote is sent");
+  assert.equal(t.stopsOnPurchase, false);
+  // Buying something else doesn't end a quote follow-up; the quote's own status does.
+  assert.equal(shouldLeave("quote_sent", "2026-12-12", "2026-12-14"), false);
+});
+
+test("quoteJoins: a quote dated before the sequence was switched on doesn't join", () => {
+  assert.deepEqual(quoteJoins(ON, TODAY, [q({ date: "2026-12-09" })], new Set()), []);
+  assert.deepEqual(quoteJoins(ON, TODAY, [q({ date: "2026-12-10" })], new Set()), [{ contactId: 10, quoteId: 1 }]);
+});
+
+test("quoteJoins: a future-dated quote waits until its date", () => {
+  assert.deepEqual(quoteJoins(ON, TODAY, [q({ date: "2026-12-20" })], new Set()), []);
+});
+
+test("quoteJoins: only open quotes still inside their valid-until date join", () => {
+  for (const status of ["draft", "issuing", "accepted", "declined", "converting", "converted", "merging", "merged", "void"]) {
+    assert.deepEqual(quoteJoins(ON, TODAY, [q({ status })], new Set()), [], status);
+  }
+  assert.deepEqual(quoteJoins(ON, TODAY, [q({ validUntil: "2026-12-15" })], new Set()), []);
+  assert.deepEqual(quoteJoins(ON, TODAY, [q({ validUntil: TODAY })], new Set()), [{ contactId: 10, quoteId: 1 }]);
+  assert.deepEqual(quoteJoins(ON, TODAY, [q({ validUntil: null })], new Set()), [{ contactId: 10, quoteId: 1 }]);
+});
+
+test("quoteJoins: two open quotes for one customer → one join, the oldest", () => {
+  const quotes = [q({ id: 7, date: "2026-12-14" }), q({ id: 5, date: "2026-12-11" }), q({ id: 6, date: "2026-12-11" }), q({ id: 8, contactId: 11, date: "2026-12-15" })];
+  assert.deepEqual(quoteJoins(ON, TODAY, quotes, new Set()), [{ contactId: 10, quoteId: 5 }, { contactId: 11, quoteId: 8 }]);
+});
+
+test("quoteJoins: a customer already in an active follow-up of this sequence isn't added again", () => {
+  assert.deepEqual(quoteJoins(ON, TODAY, [q({}), q({ id: 2, contactId: 11 })], new Set([10])), [{ contactId: 11, quoteId: 2 }]);
+});
+
+test("quoteJoins: a quote that already had its follow-up is passed over for the customer's next open quote", () => {
+  const quotes = [q({ id: 5, date: "2026-12-11" }), q({ id: 7, date: "2026-12-14" })];
+  assert.deepEqual(quoteJoins(ON, TODAY, quotes, new Set(), new Set([5])), [{ contactId: 10, quoteId: 7 }]);
+  assert.deepEqual(quoteJoins(ON, TODAY, quotes, new Set(), new Set([5, 7])), []);
+});
+
+test("quoteStillOpen: open and not past its valid-until date", () => {
+  assert.equal(quoteStillOpen(q({}), TODAY), true);
+  assert.equal(quoteStillOpen(q({ validUntil: null }), TODAY), true);
+  assert.equal(quoteStillOpen(q({ validUntil: TODAY }), TODAY), true);
+  assert.equal(quoteStillOpen(q({ validUntil: "2026-12-15" }), TODAY), false);
+  for (const status of ["accepted", "declined", "converting", "converted", "merging", "merged", "void", "draft"]) {
+    assert.equal(quoteStillOpen(q({ status }), TODAY), false, status);
+  }
+  assert.equal(quoteStillOpen(undefined, TODAY), false);
+});
+
+test("withQuoteNumber fills {quote_number}, and only that", () => {
+  assert.equal(withQuoteNumber("Hi {first_name}, did quote {quote_number} arrive? {quote_number}", "QT-0042"), "Hi {first_name}, did quote QT-0042 arrive? QT-0042");
+  assert.equal(withQuoteNumber("No field here", "QT-0042"), "No field here");
+});
+
+test("quoteFieldMisused: {quote_number} needs the quote-sent trigger", () => {
+  const steps = [{ channel: "sms" as const, delayDays: 3, subject: null, body: "Hi {first_name}, any questions on {quote_number}?" }];
+  assert.equal(quoteFieldMisused("quote_sent", steps), null);
+  assert.match(quoteFieldMisused("new_lead", steps) ?? "", /quote_number/);
+  assert.match(quoteFieldMisused("first_purchase", [{ channel: "email", delayDays: 0, subject: "About {quote_number}", body: "Hello there" }]) ?? "", /quote_number/);
+  assert.equal(quoteFieldMisused("new_lead", [{ channel: "sms", delayDays: 0, subject: null, body: "Hi {first_name}" }]), null);
+});
+
+test("the quote follow-up template is valid and uses the quote trigger", () => {
+  const t = SEQUENCE_TEMPLATES.find((x) => x.trigger === "quote_sent");
+  assert.ok(t);
+  assert.equal(validateSteps(t.steps), null);
+  assert.equal(quoteFieldMisused(t.trigger, t.steps), null);
+});
