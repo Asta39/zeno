@@ -20,3 +20,26 @@ export function verifyUnsubscribe(token: string, secret: string): { orgId: numbe
   return { orgId: Number(m[1]), contactId: Number(m[2]) };
 }
 
+
+/**
+ * Short opt-out code for SMS links (`/s/<code>`): `<contact id in base 36>.<8-char signature>`,
+ * about 30 characters as a full link. The contact id finds the org, so no table is needed.
+ */
+export function signShortOptOut(contactId: number, secret: string): string {
+  const id = contactId.toString(36);
+  const sig = b64url(createHmac("sha256", `optout:${secret}`).update(id).digest()).slice(0, 8);
+  return `${id}.${sig}`;
+}
+
+/** The contact id, or null if the code is malformed or its signature doesn't match. */
+export function verifyShortOptOut(code: string, secret: string): number | null {
+  const m = /^([1-9a-z][0-9a-z]{0,9})\.([A-Za-z0-9_-]{8})$/.exec(code);
+  if (!m) return null;
+  const contactId = parseInt(m[1], 36);
+  if (!Number.isSafeInteger(contactId) || contactId < 1) return null;
+  const expected = signShortOptOut(contactId, secret).split(".")[1];
+  const a = Buffer.from(m[2]);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  return contactId;
+}

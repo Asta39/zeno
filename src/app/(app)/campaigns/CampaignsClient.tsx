@@ -4,6 +4,7 @@ import { errMsg } from "@/lib/err-msg";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createCampaignAction, sendCampaignAction } from "@/lib/campaigns";
+import { smsParts } from "@/lib/sms-marketing";
 
 interface Group {
   id: number;
@@ -21,13 +22,6 @@ interface Campaign {
   optedOutCount: number;
   marketingCampaignId: number | null;
   createdAt: string;
-}
-
-/** GSM-7 SMS: 160 characters in one message, 153 per part once it splits. */
-function smsParts(text: string) {
-  const n = text.length;
-  if (n === 0) return 0;
-  return n <= 160 ? 1 : Math.ceil(n / 153);
 }
 
 const inputCls =

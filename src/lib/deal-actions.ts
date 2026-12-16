@@ -12,12 +12,13 @@ import { nairobiDateISO } from "@/lib/timezone";
 import { applyMerge } from "@/lib/email-marketing";
 import { getOrgSmsConfig, sendSms, normalizeKePhone } from "@/lib/sms";
 import { NUDGE_DAYS, quoteColumn } from "@/lib/deals-board";
+import { smsParts } from "@/lib/sms-marketing";
 
 type Result<T = object> = ({ error?: undefined } & T) | { error: string };
 const fail = (e: unknown, fallback: string) => ({ error: e instanceof Error ? e.message : fallback });
 
-/** Longest follow-up text, after merge fields are filled (two SMS parts at most). */
-const MAX_FOLLOW_UP = 320;
+/** Longest follow-up, in SMS parts, after merge fields are filled. */
+const MAX_FOLLOW_UP_PARTS = 3;
 const DEFAULT_TEXT = "Hi {first_name}, just checking you got quote {quote_number} from {business}. Any questions, reply here or call us.";
 /** Most quotes one batch call looks up (the Deals page asks once for every nudged card). */
 const MAX_BATCH = 500;
@@ -161,7 +162,7 @@ export async function sendQuoteFollowUpAction(quoteId: number, text: string): Pr
 
       const message = merge(String(text ?? ""), q, await orgName()).trim();
       if (!message) throw new Error("Write a message first");
-      if (message.length > MAX_FOLLOW_UP) throw new Error(`Keep it to ${MAX_FOLLOW_UP} characters (two SMS). It's ${message.length} now.`);
+      if (smsParts(message) > MAX_FOLLOW_UP_PARTS) throw new Error("Keep it to 3 SMS or fewer");
 
       const orgId = currentOrgId();
       const cfg = await smsConfig(orgId);

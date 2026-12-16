@@ -4,15 +4,10 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { submitForm } from "@/lib/form-submit";
 import { sendQuoteFollowUpAction } from "@/lib/deal-actions";
+import { smsParts } from "@/lib/sms-marketing";
 
-const MAX = 320;
-
-/** GSM-7 SMS: 160 characters in one message, 153 per part once it splits. */
-function smsParts(text: string) {
-  const n = text.length;
-  if (n === 0) return 0;
-  return n <= 160 ? 1 : Math.ceil(n / 153);
-}
+/** Longest follow-up, in SMS parts (the server checks the same after merge fields are filled). */
+const MAX_PARTS = 3;
 
 /**
  * The "No reply in N days" strip on a Quote-sent card, with an inline SMS
@@ -41,7 +36,7 @@ export function FollowUpButton({ quoteId, days, sinceFollowUp, text, to, reason 
   });
 
   const parts = smsParts(message);
-  const tooLong = message.length > MAX;
+  const tooLong = parts > MAX_PARTS;
 
   return (
     <div className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-[11px] text-amber-700">
@@ -67,14 +62,13 @@ export function FollowUpButton({ quoteId, days, sinceFollowUp, text, to, reason 
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             rows={4}
-            maxLength={MAX}
             required
             aria-label="Follow-up message"
             className="w-full rounded border border-amber-200 bg-white px-2 py-1.5 text-[12px] text-[var(--color-ink-700)] outline-none focus:border-[var(--color-accent-500)] resize-none"
           />
           <div className="flex items-center justify-between gap-2">
             <span className={`tnum ${parts > 1 || tooLong ? "text-[var(--color-warn)]" : "text-amber-700/80"}`}>
-              {message.length}/{MAX} · {parts || 1} SMS
+              {message.length} characters · {parts || 1}/{MAX_PARTS} SMS
             </span>
             <button
               disabled={pending || !message.trim() || tooLong}
