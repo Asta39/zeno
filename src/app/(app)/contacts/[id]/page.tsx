@@ -122,6 +122,8 @@ export default async function ContactDetail({
   const visibleTabs = TABS.filter((t) => {
     if (FINANCIAL_TABS.includes(t.key) && !showFinancials) return false;
     if (t.key in DOC_TAB_PERM && !showFinancials && !access?.perms.has(DOC_TAB_PERM[t.key])) return false;
+    // Deals shows what the Deals board does, so it needs the same "pipeline" perm.
+    if (t.key === "deals" && access && !access.perms.has("pipeline")) return false;
     if (["invoices", "quotes", "credit_notes", "portal", "profitability"].includes(t.key)) return isCustomer;
     if (["bills", "spend"].includes(t.key)) return isVendor;
     return true;
