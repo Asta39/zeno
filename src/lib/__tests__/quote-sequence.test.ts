@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { quoteJoins, quoteStillOpen, withQuoteNumber, quoteFieldMisused, triggerOf, shouldLeave, SEQUENCE_TEMPLATES, validateSteps, type QuoteFacts } from "../sequences";
+import { quoteJoins, quoteStillOpen, quoteSchedule, followedUpRecently, withQuoteNumber, quoteFieldMisused, triggerOf, shouldLeave, SEQUENCE_TEMPLATES, validateSteps, type QuoteFacts } from "../sequences";
 
 const TODAY = "2026-12-16";
 const ON = "2026-12-10T08:30:00.000Z"; // the sequence was switched on
@@ -77,4 +77,38 @@ test("the quote follow-up template is valid and uses the quote trigger", () => {
   assert.ok(t);
   assert.equal(validateSteps(t.steps), null);
   assert.equal(quoteFieldMisused(t.trigger, t.steps), null);
+});
+
+test("quoteSchedule: steps count from the quote's date", () => {
+  assert.deepEqual(quoteSchedule("2026-12-01", "2026-12-01", [{ delayDays: 3 }, { delayDays: 7 }]), { nextStep: 0, nextDue: "2026-12-04" });
+  assert.deepEqual(quoteSchedule("2026-12-01", "2026-12-04", [{ delayDays: 3 }, { delayDays: 7 }]), { nextStep: 0, nextDue: "2026-12-04" });
+});
+
+test("quoteSchedule: steps already past when the quote joins are skipped, not sent late", () => {
+  assert.deepEqual(quoteSchedule("2026-12-02", "2026-12-06", [{ delayDays: 3 }, { delayDays: 7 }]), { nextStep: 1, nextDue: "2026-12-09" });
+  assert.equal(quoteSchedule("2026-12-02", "2026-12-10", [{ delayDays: 3 }, { delayDays: 7 }]), null);
+  assert.equal(quoteSchedule("2026-12-02", "2026-12-10", []), null);
+});
+
+test("two quotes, A on Dec 1 and B on Dec 2: B follows on once A's stream ends, on B's own clock", () => {
+  const steps = [{ delayDays: 3 }, { delayDays: 7 }];
+  const on = "2026-11-30T09:00:00.000Z";
+  const A = q({ id: 1, date: "2026-12-01" });
+  const B = q({ id: 2, date: "2026-12-02" });
+  // Dec 1: A joins, first step on Dec 4.
+  assert.deepEqual(quoteJoins(on, "2026-12-01", [A], new Set()), [{ contactId: 10, quoteId: 1 }]);
+  assert.deepEqual(quoteSchedule(A.date, "2026-12-01", steps), { nextStep: 0, nextDue: "2026-12-04" });
+  // Dec 2–8: A's stream is active, B waits.
+  assert.deepEqual(quoteJoins(on, "2026-12-08", [A, B], new Set([10]), new Set([1])), []);
+  // Dec 9: A's stream finished on Dec 8. B joins; its day-3 step (Dec 5) is skipped and day 7 (Dec 9) goes that day.
+  assert.deepEqual(quoteJoins(on, "2026-12-09", [A, B], new Set(), new Set([1])), [{ contactId: 10, quoteId: 2 }]);
+  assert.deepEqual(quoteSchedule(B.date, "2026-12-09", steps), { nextStep: 1, nextDue: "2026-12-09" });
+});
+
+test("followedUpRecently: within NUDGE_DAYS (6) Nairobi days of the last follow-up", () => {
+  assert.equal(followedUpRecently(null, TODAY), false);
+  assert.equal(followedUpRecently(TODAY, TODAY), true);
+  assert.equal(followedUpRecently("2026-12-15", TODAY), true); // a manual text yesterday
+  assert.equal(followedUpRecently("2026-12-11", TODAY), true); // 5 days ago
+  assert.equal(followedUpRecently("2026-12-10", TODAY), false); // 6 days ago
 });

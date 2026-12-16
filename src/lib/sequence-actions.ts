@@ -61,6 +61,12 @@ export async function saveSequenceAction(input: SequenceInput): Promise<Result<{
         const values = { name: name.slice(0, 120), trigger: input.trigger, marketingCampaignId: input.marketingCampaignId || null, promoCodeId: input.promoCodeId || null };
         let id = input.id;
         if (id) {
+          // Enrolments were made under the old trigger (quote follow-ups carry a quote): don't change what started them.
+          const [cur] = await tx.select({ trigger: marketingSequences.trigger }).from(marketingSequences).where(and(eq(marketingSequences.orgId, orgId), eq(marketingSequences.id, id)));
+          if (cur && cur.trigger !== input.trigger) {
+            const [someone] = await tx.select({ id: sequenceEnrollments.id }).from(sequenceEnrollments).where(and(eq(sequenceEnrollments.orgId, orgId), eq(sequenceEnrollments.sequenceId, id))).limit(1);
+            if (someone) throw new Error("This sequence already has people in it. Make a new one to use a different trigger.");
+          }
           const res = await tx.update(marketingSequences).set(values).where(and(eq(marketingSequences.orgId, orgId), eq(marketingSequences.id, id))).returning({ id: marketingSequences.id, active: marketingSequences.active });
           if (!res.length) throw new Error("Follow-up not found");
           // Existing steps keep their ids (and their send history) in order; extras are added or removed.

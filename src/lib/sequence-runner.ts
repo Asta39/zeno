@@ -8,16 +8,25 @@
  * longer open (accepted, declined, invoiced, merged, voided or past its
  * valid-until date) the enrolment stops before anything is sent. Checking at
  * step time, rather than hooking every place a quote changes status, catches
- * every route a quote can leave "open" by.
+ * every route a quote can leave "open" by. The step claim re-checks the quote
+ * in the same UPDATE, so a quote accepted mid-run isn't texted.
+ *
+ * Quote step days count from the quote's date; steps already past when the
+ * quote joins are skipped. Each quote send is claimed under the same advisory
+ * lock as the manual Send follow-up on Deals, and is skipped ("followed up
+ * recently") if someone else texted about that quote within NUDGE_DAYS, so
+ * a manual and an automatic follow-up never land on back-to-back days.
  */
 import { db, org, contacts, documents, marketingSequences, sequenceSteps, sequenceEnrollments, marketingSends, promoCodes } from "@/db";
-import { and, asc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { isDemoOrg } from "@/lib/demo";
 import { getOrgSmsConfig, sendSms, normalizeKePhone } from "@/lib/sms";
 import { optedOutPhones } from "@/lib/sms-audience";
 import { applyMerge } from "@/lib/email-marketing";
 import { sendMarketingEmails, senderFor, type OutgoingEmail } from "@/lib/marketing-mailer";
-import { whoJoins, dueDate, shouldLeave, canReceive, quoteJoins, quoteStillOpen, withQuoteNumber, type ContactFacts, type QuoteFacts } from "@/lib/sequences";
+import { whoJoins, dueDate, shouldLeave, canReceive, quoteJoins, quoteStillOpen, quoteSchedule, followedUpRecently, withQuoteNumber, type ContactFacts, type QuoteFacts } from "@/lib/sequences";
+import { NUDGE_DAYS } from "@/lib/deals-board";
+import { nairobiDateISO } from "@/lib/timezone";
 import { nowISO } from "@/lib/money";
 
 /** Most messages one org sends in one run (keeps the job inside its time limit). */
@@ -44,6 +53,34 @@ export async function runSequencesAllOrgs(today: string): Promise<RunSummary> {
 }
 
 type Seq = typeof marketingSequences.$inferSelect;
+
+type SendRow = typeof marketingSends.$inferInsert;
+
+/**
+ * Claim a send about a quote, under the lock the manual follow-up uses. A
+ * sent/sending row about this quote from anywhere but this sequence's own
+ * steps in the last NUDGE_DAYS (Nairobi days) records this step as skipped and
+ * returns null; otherwise a `sending` row is committed and its id returned.
+ */
+async function claimQuoteSend(row: Omit<SendRow, "status"> & { quoteId: number }, ownStepIds: number[]): Promise<number | null> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`quote-followup:${row.quoteId}`}))`);
+    const since = new Date(Date.now() - (NUDGE_DAYS + 1) * 86_400_000).toISOString();
+    const [last] = await tx.select({ sentAt: marketingSends.sentAt }).from(marketingSends)
+      .where(and(
+        eq(marketingSends.orgId, row.orgId), eq(marketingSends.quoteId, row.quoteId),
+        inArray(marketingSends.status, ["sent", "sending"]), gte(marketingSends.sentAt, since),
+        or(isNull(marketingSends.sequenceStepId), notInArray(marketingSends.sequenceStepId, ownStepIds)),
+      ))
+      .orderBy(desc(marketingSends.sentAt)).limit(1);
+    if (followedUpRecently(last ? nairobiDateISO(new Date(last.sentAt)) : null, nairobiDateISO())) {
+      await tx.insert(marketingSends).values({ ...row, status: "skipped", error: "followed up recently" });
+      return null;
+    }
+    const [r] = await tx.insert(marketingSends).values({ ...row, status: "sending" }).returning({ id: marketingSends.id });
+    return r.id;
+  });
+}
 
 const quoteFacts = {
   id: documents.id, number: documents.number, contactId: sql<number>`${documents.contactId}`, date: documents.date, status: documents.status, validUntil: documents.dueDate,
@@ -82,10 +119,16 @@ async function runOrg(orgId: number, seqs: Seq[], today: string) {
         .from(sequenceEnrollments).where(and(eq(sequenceEnrollments.orgId, orgId), eq(sequenceEnrollments.sequenceId, s.id)));
       const activeContacts = new Set(had.filter((e) => e.status === "active").map((e) => e.contactId));
       const enrolledQuotes = new Set(had.map((e) => e.quoteId).filter((x): x is number => x !== null));
-      const joins = quoteJoins(s.activatedAt, today, openQuotes, activeContacts, enrolledQuotes);
+      // Steps count from the quote's date; a quote whose steps are all past has nothing to send.
+      const plan = new Map<number, { nextStep: number; nextDue: string }>();
+      for (const q of openQuotes) {
+        const at = quoteSchedule(q.date, today, stepsOf(s.id));
+        if (at) plan.set(q.id, at);
+      }
+      const joins = quoteJoins(s.activatedAt, today, openQuotes.filter((q) => plan.has(q.id)), activeContacts, enrolledQuotes);
       for (let i = 0; i < joins.length; i += 500) {
         const rows = await db.insert(sequenceEnrollments)
-          .values(joins.slice(i, i + 500).map((j) => ({ orgId, sequenceId: s.id, contactId: j.contactId, quoteId: j.quoteId, enrolledAt: today, nextStep: 0, nextDue: dueDate(today, first), status: "active" })))
+          .values(joins.slice(i, i + 500).map((j) => ({ orgId, sequenceId: s.id, contactId: j.contactId, quoteId: j.quoteId, enrolledAt: today, ...plan.get(j.quoteId)!, status: "active" })))
           .onConflictDoNothing()
           .returning({ id: sequenceEnrollments.id });
         out.enrolled += rows.length;
@@ -125,7 +168,7 @@ async function runOrg(orgId: number, seqs: Seq[], today: string) {
   const blockedPhones = sms ? await optedOutPhones(orgId) : new Set<string>();
   const canEmail = !!senderFor(o);
   const now = nowISO();
-  const emails: (OutgoingEmail & { stepId: number; quoteId: number | null })[] = [];
+  const emails: (OutgoingEmail & { stepId: number; quoteId: number | null; sendId: number | null })[] = [];
   const records: (typeof marketingSends.$inferInsert)[] = [];
 
   for (const e of due) {
@@ -136,12 +179,23 @@ async function runOrg(orgId: number, seqs: Seq[], today: string) {
     // Claim this step first: a second run the same day can't send it again.
     const next = list[e.nextStep + 1];
     // A quote follow-up is about one quote, for the customer it was sent to; it ends when that quote is decided or expires.
+    // Keyed on the enrolment too, so changing a sequence's trigger can't strand quote follow-ups.
+    const isQuote = s.trigger === "quote_sent" || e.quoteId !== null;
     const quote = e.quoteId !== null ? quoteById.get(e.quoteId) : undefined;
-    const quoteGone = s.trigger === "quote_sent" && !quoteStillOpen(quote && quote.contactId === e.contactId ? quote : undefined, today);
+    const quoteGone = isQuote && !quoteStillOpen(quote && quote.contactId === e.contactId ? quote : undefined, today);
     const leave = !p || !step || shouldLeave(s.trigger, e.enrolledAt, p.lastInvoice) || p.consent === "opted_out" || quoteGone;
+    // Quote step days count from the quote's date.
+    const anchor = isQuote && quote ? quote.date : e.enrolledAt;
+    // Re-check the quote in the claim itself: one accepted since it was loaded isn't followed up (next run stops it).
+    const stillOpenNow = !leave && isQuote && e.quoteId !== null
+      ? exists(db.select({ one: sql`1` }).from(documents).where(and(
+          eq(documents.id, e.quoteId), eq(documents.orgId, orgId), eq(documents.type, "quote"), eq(documents.status, "open"),
+          eq(documents.contactId, e.contactId), or(isNull(documents.dueDate), gte(documents.dueDate, today)),
+        )))
+      : undefined;
     const [claimed] = await db.update(sequenceEnrollments)
-      .set(leave ? { status: "stopped", nextDue: null } : next ? { nextStep: e.nextStep + 1, nextDue: dueDate(e.enrolledAt, next) } : { nextStep: e.nextStep + 1, nextDue: null, status: "done" })
-      .where(and(eq(sequenceEnrollments.id, e.id), eq(sequenceEnrollments.nextStep, e.nextStep), eq(sequenceEnrollments.status, "active")))
+      .set(leave ? { status: "stopped", nextDue: null } : next ? { nextStep: e.nextStep + 1, nextDue: dueDate(anchor, next) } : { nextStep: e.nextStep + 1, nextDue: null, status: "done" })
+      .where(and(eq(sequenceEnrollments.id, e.id), eq(sequenceEnrollments.nextStep, e.nextStep), eq(sequenceEnrollments.status, "active"), stillOpenNow))
       .returning({ id: sequenceEnrollments.id });
     if (!claimed) continue;
     if (leave) { out.stopped++; continue; }
@@ -152,24 +206,47 @@ async function runOrg(orgId: number, seqs: Seq[], today: string) {
     if (!ok.ok) { records.push({ ...base, toAddress: p.email ?? p.phone ?? "", status: "skipped", error: ok.reason }); out.skipped++; continue; }
     if (step.channel === "email") {
       if (!canEmail) { records.push({ ...base, toAddress: ok.to, status: "skipped", error: "sending domain not verified" }); out.skipped++; continue; }
-      emails.push({ recipient: { contactId: p.id, name: p.name, email: ok.to }, subject: fill(step.subject ?? ""), body: fill(step.body), promoCode: promoOf(s), stepId: step.id, quoteId: base.quoteId });
+      let sendId: number | null = null;
+      if (quote) {
+        sendId = await claimQuoteSend({ ...base, quoteId: quote.id, toAddress: ok.to }, list.map((x) => x.id));
+        if (sendId === null) { out.skipped++; continue; }
+      }
+      emails.push({ recipient: { contactId: p.id, name: p.name, email: ok.to }, subject: fill(step.subject ?? ""), body: fill(step.body), promoCode: promoOf(s), stepId: step.id, quoteId: base.quoteId, sendId });
     } else {
       if (!sms) { records.push({ ...base, toAddress: ok.to, status: "skipped", error: "SMS not set up" }); out.skipped++; continue; }
       const phone = normalizeKePhone(ok.to);
       if (phone && blockedPhones.has(phone)) { records.push({ ...base, toAddress: phone, status: "skipped", error: "number opted out" }); out.skipped++; continue; }
+      let sendId: number | null = null;
+      if (quote) {
+        sendId = await claimQuoteSend({ ...base, quoteId: quote.id, toAddress: ok.to }, list.map((x) => x.id));
+        if (sendId === null) { out.skipped++; continue; }
+      }
       const text = applyMerge(fill(step.body), { name: p.name, business: o.name, promoCode: promoOf(s) });
       const r = await sendSms(sms, ok.to, text).catch((err) => ({ ok: false, error: String(err), providerRef: undefined }));
-      records.push({ ...base, toAddress: ok.to, status: r.ok ? "sent" : "failed", providerId: r.providerRef ?? null, error: r.ok ? null : (r.error ?? "failed").slice(0, 300) });
+      const result = { status: r.ok ? "sent" : "failed", providerId: r.providerRef ?? null, error: r.ok ? null : (r.error ?? "failed").slice(0, 300) };
+      if (sendId !== null) await db.update(marketingSends).set(result).where(eq(marketingSends.id, sendId));
+      else records.push({ ...base, toAddress: ok.to, ...result });
       if (r.ok) out.sent++; else out.failed++;
     }
   }
 
   if (emails.length) {
-    const res = await sendMarketingEmails(o, emails);
-    res.forEach((r, i) => {
-      records.push({ orgId, channel: "email", sequenceStepId: emails[i].stepId, quoteId: emails[i].quoteId, contactId: r.contactId, toAddress: r.to, status: r.ok ? "sent" : "failed", providerId: r.providerId, error: r.error, sentAt: now });
+    const claimedIds = emails.map((m) => m.sendId).filter((x): x is number => x !== null);
+    let res: Awaited<ReturnType<typeof sendMarketingEmails>>;
+    try {
+      res = await sendMarketingEmails(o, emails);
+    } catch (err) {
+      // Don't leave claimed quote sends in "sending": that would block manual follow-ups for days.
+      if (claimedIds.length) await db.update(marketingSends).set({ status: "failed", error: String(err).slice(0, 300) }).where(inArray(marketingSends.id, claimedIds));
+      throw err;
+    }
+    for (const [i, r] of res.entries()) {
+      const m = emails[i];
+      const result = { status: r.ok ? "sent" : "failed", providerId: r.providerId, error: r.error };
+      if (m.sendId !== null) await db.update(marketingSends).set(result).where(eq(marketingSends.id, m.sendId));
+      else records.push({ orgId, channel: "email", sequenceStepId: m.stepId, quoteId: m.quoteId, contactId: r.contactId, toAddress: r.to, ...result, sentAt: now });
       if (r.ok) out.sent++; else out.failed++;
-    });
+    }
   }
   for (let i = 0; i < records.length; i += 500) await db.insert(marketingSends).values(records.slice(i, i + 500));
   return out;
