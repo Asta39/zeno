@@ -9,7 +9,7 @@ import { loadBoard, NO_SOURCE, type BoardData } from "@/lib/deals-data";
 import { needsNudge, type Tag } from "@/lib/deals-board";
 import { PageHeader } from "@/components/ui";
 import { Tile } from "../marketing/shared";
-import { quoteFollowUpDefaults } from "@/lib/deal-actions";
+import { quoteFollowUpDefaultsMany } from "@/lib/deal-actions";
 import { BoardFilters } from "./BoardFilters";
 import { FollowUpButton } from "./FollowUpButton";
 
@@ -101,11 +101,9 @@ export default async function PipelinePage(props: { searchParams: Promise<{ [key
   const sent = inColumn("sent").sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
   const byNewest = (a: Quote, b: Quote) => b.date.localeCompare(a.date) || b.id - a.id;
   // The prefilled follow-up, and why it can't go, for each quote with no reply.
-  const followUps = new Map(
-    await Promise.all(
-      sent.filter((q) => needsNudge(q, today) !== null).map(async (q) => [q.id, await quoteFollowUpDefaults(q.id)] as const)
-    )
-  );
+  const nudgedIds = sent.filter((q) => needsNudge(q, today) !== null).map((q) => q.id);
+  const followUpRes = nudgedIds.length ? await quoteFollowUpDefaultsMany(nudgedIds) : { byId: {} };
+  const followUps = followUpRes.error === undefined ? followUpRes.byId : {};
   const accepted = inColumn("accepted").sort(byNewest);
   const won = inColumn("won").sort((a, b) => b.invoice!.date.localeCompare(a.invoice!.date) || b.id - a.id);
   const lost = inColumn("lost").sort(byNewest);
@@ -165,7 +163,7 @@ export default async function PipelinePage(props: { searchParams: Promise<{ [key
       empty: "Issued quotes waiting on the customer show here.",
       body: sent.map((q) => {
         const nudge = needsNudge(q, today);
-        const f = followUps.get(q.id);
+        const f = followUps[q.id];
         return (
           <div key={q.id} className={card}>
             <Link href={`/sales/quotes/${q.id}`} className="font-medium leading-tight hover:text-[var(--color-accent-600)]">{q.contactName}</Link>
@@ -181,9 +179,9 @@ export default async function PipelinePage(props: { searchParams: Promise<{ [key
                 quoteId={q.id}
                 days={nudge}
                 sinceFollowUp={!!q.lastFollowUpAt && q.lastFollowUpAt > day(q.date)}
-                text={f && f.error === undefined ? f.text : ""}
-                to={f && f.error === undefined ? f.to : null}
-                reason={!f ? "Couldn't load the follow-up" : f.error !== undefined ? f.error : f.reason}
+                text={f?.text ?? ""}
+                to={f?.to ?? null}
+                reason={f ? f.reason : followUpRes.error ?? "Couldn't load the follow-up"}
               />
             )}
           </div>

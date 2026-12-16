@@ -185,12 +185,13 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
               )
             )
         : [],
-      // The last follow-up SMS that went through on each quote: the nudge waits six days after it.
+      // The last follow-up SMS on each quote, sent or still going out (so a
+      // card doesn't nudge again mid-send): the nudge waits six days after it.
       quoteIds.length
         ? db
             .select({ quoteId: marketingSends.quoteId, at: sql<string>`max(${marketingSends.sentAt})` })
             .from(marketingSends)
-            .where(and(eq(marketingSends.orgId, orgId), eq(marketingSends.status, "sent"), inArray(marketingSends.quoteId, quoteIds)))
+            .where(and(eq(marketingSends.orgId, orgId), inArray(marketingSends.status, ["sent", "sending"]), inArray(marketingSends.quoteId, quoteIds)))
             .groupBy(marketingSends.quoteId)
         : [],
     ]);
