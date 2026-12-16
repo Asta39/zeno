@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { and, eq } from "drizzle-orm";
 import { db, costCenters, documentLines, documents, items, warehouses } from "@/db";
 import { orgContext } from "../org";
-import { convertQuoteToInvoice, issueDocument, saveDocument } from "../actions";
+import { convertQuoteToInvoice, issueDocument, markQuote, saveDocument } from "../actions";
 
 const ORG = 33;
 const CONTACT_ID = 102;
@@ -87,6 +87,14 @@ test("convertQuoteToInvoice preserves line warehouse and cost center metadata", 
 
     assert.equal(invoiceLine.warehouseId, warehouseId);
     assert.equal(invoiceLine.costCenterId, costCenterId);
+
+    const [convertedQuote] = await db
+      .select({ status: documents.status, decidedAt: documents.decidedAt })
+      .from(documents)
+      .where(and(eq(documents.orgId, ORG), eq(documents.id, quoteId!)))
+      .limit(1);
+    assert.equal(convertedQuote.status, "converted");
+    assert.notEqual(convertedQuote.decidedAt, null);
   } finally {
     if (invoiceId) {
       await db.delete(documentLines).where(and(eq(documentLines.orgId, ORG), eq(documentLines.documentId, invoiceId)));
@@ -104,6 +112,50 @@ test("convertQuoteToInvoice preserves line warehouse and cost center metadata", 
     }
     if (warehouseId) {
       await db.delete(warehouses).where(and(eq(warehouses.orgId, ORG), eq(warehouses.id, warehouseId)));
+    }
+  }
+});
+
+test("markQuote declined records when the quote was decided", async () => {
+  const marker = `QUOTE_DECLINE_TEST_${Date.now()}`;
+  let quoteId: number | null = null;
+
+  try {
+    await inOrg(async () => {
+      quoteId = await saveDocument({
+        type: "quote",
+        contactId: CONTACT_ID,
+        date: TODAY,
+        dueDate: TODAY,
+        taxInclusive: false,
+        notes: marker,
+        lines: [
+          {
+            itemId: null,
+            description: `${marker}-line`,
+            qty: 1,
+            unitPriceCents: 1000,
+            discountPct: 0,
+            taxClass: "B16",
+          },
+        ],
+      });
+
+      await issueDocument(quoteId);
+      await markQuote(quoteId, "declined");
+    });
+
+    const [quote] = await db
+      .select({ status: documents.status, decidedAt: documents.decidedAt })
+      .from(documents)
+      .where(and(eq(documents.orgId, ORG), eq(documents.id, quoteId!)))
+      .limit(1);
+    assert.equal(quote.status, "declined");
+    assert.notEqual(quote.decidedAt, null);
+  } finally {
+    if (quoteId) {
+      await db.delete(documentLines).where(and(eq(documentLines.orgId, ORG), eq(documentLines.documentId, quoteId)));
+      await db.delete(documents).where(and(eq(documents.orgId, ORG), eq(documents.id, quoteId)));
     }
   }
 });

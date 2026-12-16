@@ -1199,7 +1199,7 @@ async function _voidDoc(docId: number) {
 }
 
 async function _markQuote(docId: number, status: "accepted" | "declined") {
-  await db.update(documents).set({ status }).where(and(eq(documents.orgId, currentOrgId()), eq(documents.id, docId)));
+  await db.update(documents).set({ status, decidedAt: nowISO() }).where(and(eq(documents.orgId, currentOrgId()), eq(documents.id, docId)));
   if (status === "accepted") {
   }
   revalidatePath("/sales");
@@ -1286,7 +1286,7 @@ async function _convertQuoteToInvoiceInner(quote: typeof documents.$inferSelect,
   // "accepted" put it back in the set the atomic claim above treats as
   // convertible, so a second click (or a retried request) could claim it
   // again and generate a second, independent invoice from the same quote.
-  await db.update(documents).set({ status: "converted" }).where(and(eq(documents.orgId, currentOrgId()), eq(documents.id, quote.id)));
+  await db.update(documents).set({ status: "converted", decidedAt: nowISO() }).where(and(eq(documents.orgId, currentOrgId()), eq(documents.id, quote.id)));
   return invoiceId;
 }
 

@@ -1529,3 +1529,9 @@ CREATE TABLE IF NOT EXISTS marketing_sends (
 CREATE INDEX IF NOT EXISTS idx_marketing_sends_campaign ON marketing_sends (org_id, email_campaign_id);
 CREATE INDEX IF NOT EXISTS idx_marketing_sends_contact ON marketing_sends (org_id, contact_id);
 ALTER TABLE marketing_sends ENABLE ROW LEVEL SECURITY;
+
+-- Deals from quotes: when a quote was decided; SMS campaign and quote follow-up sends in the send log.
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS decided_at TEXT;
+ALTER TABLE marketing_sends ADD COLUMN IF NOT EXISTS sms_campaign_id INTEGER;
+ALTER TABLE marketing_sends ADD COLUMN IF NOT EXISTS quote_id INTEGER;
+CREATE INDEX IF NOT EXISTS idx_marketing_sends_sms_campaign ON marketing_sends (org_id, sms_campaign_id);

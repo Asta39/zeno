@@ -465,6 +465,9 @@ export const documents = pgTable("documents", {
   date: text("date").notNull(),
   dueDate: text("due_date"),
   status: text("status").notNull().default("draft"),
+  /** Quotes only: when it was accepted, declined or converted. Null for
+   *  open quotes and for quotes decided before this column existed. */
+  decidedAt: text("decided_at"),
   isTemplate: boolean("is_template").notNull().default(false),
   taxInclusive: boolean("tax_inclusive").notNull().default(false),
   notes: text("notes"),
@@ -2032,7 +2035,9 @@ export const marketingSends = pgTable("marketing_sends", {
   orgId: integer("org_id").notNull().references(() => org.id),
   channel: text("channel").notNull(), // email | sms
   emailCampaignId: integer("email_campaign_id"),
+  smsCampaignId: integer("sms_campaign_id"),
   sequenceStepId: integer("sequence_step_id"),
+  quoteId: integer("quote_id"), // a quote follow-up send
   contactId: integer("contact_id").notNull(),
   toAddress: text("to_address").notNull(),
   variant: text("variant"), // A | B
@@ -2042,5 +2047,6 @@ export const marketingSends = pgTable("marketing_sends", {
   sentAt: text("sent_at").notNull(),
 }, (t) => ({
   orgCampaignIdx: index("idx_marketing_sends_campaign").on(t.orgId, t.emailCampaignId),
+  orgSmsCampaignIdx: index("idx_marketing_sends_sms_campaign").on(t.orgId, t.smsCampaignId),
   orgContactIdx: index("idx_marketing_sends_contact").on(t.orgId, t.contactId),
 }));
