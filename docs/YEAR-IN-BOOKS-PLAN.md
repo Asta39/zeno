@@ -172,3 +172,5 @@ As with the org recap, a slide with no data is skipped, never shown as zero.
 3. Should "Hide amounts" be on by default for shares (recommended), or off?
 4. Personal recap: is "only that person can see it" right, or should owners be able to view their team's recaps too? (Recommended: only the person.)
 5. Personal recap: show time off, or leave it out entirely?
+
+**Who sees what (decided 2026-12-11).** The business recap is for the owner and admins only: the Home banner shows them both buttons, and the Reports link appears only for them. Every other member sees one button, "See your year", for their own recap; opening `/year-in-books` sends them to `/year-in-books/me`, and the org share card returns 404 for them.

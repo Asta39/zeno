@@ -178,3 +178,49 @@ export function startHeatField(canvas: HTMLCanvasElement, reduce: boolean, fit: 
     },
   };
 }
+
+/**
+ * One still frame of the field, for share images. Drawn at a reduced size
+ * (the caller scales it up with a soft blur, as the story does) and returned
+ * as a canvas to draw from. null when WebGL isn't available.
+ */
+export function renderHeatStill(width: number, height: number, bg: Bg, opts: { bands?: number; t?: number } = {}): HTMLCanvasElement | null {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const gl = canvas.getContext("webgl", { antialias: false, alpha: false, preserveDrawingBuffer: true });
+  if (!gl) return null;
+  const sh = (type: number, src: string) => {
+    const s = gl.createShader(type)!;
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    return s;
+  };
+  const prog = gl.createProgram()!;
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "a");
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  gl.viewport(0, 0, width, height);
+  const u = (n: string) => gl.getUniformLocation(prog, n);
+  const asp = width / height;
+  const p = [...bg.p];
+  p[2] = Math.min(p[2], asp * 0.4);
+  const w = [...bg.w];
+  w[3] *= 0.8;
+  gl.uniform2f(u("R"), width, height);
+  gl.uniform1f(u("T"), opts.t ?? Math.random() * 100);
+  gl.uniform1f(u("F"), 0);
+  gl.uniform1f(u("Q"), opts.bands ?? 0);
+  gl.uniform4fv(u("W"), w);
+  gl.uniform4fv(u("P"), p);
+  RAMPS[bg.ramp].map(hex).forEach((c, j) => gl.uniform3fv(u("C" + j), c));
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  return canvas;
+}

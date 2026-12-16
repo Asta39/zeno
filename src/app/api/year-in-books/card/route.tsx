@@ -1,14 +1,14 @@
 import { ImageResponse } from "next/og";
 import { getAccess } from "@/lib/access";
-import { getOrgRecap, getPersonalRecap, personName, yearInBooksEnabled } from "@/lib/year-in-books";
+import { canSeeOrgRecap, getOrgRecap, getPersonalRecap, personName, yearInBooksEnabled } from "@/lib/year-in-books";
 import { orgStory, personalStory } from "@/components/year-in-books/build-story";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Share card PNG. ?kind=org|personal &year= &card=0..2 &size=story|square &hide=1
- * Always the signed-in person's own recap. Org amounts appear only when the
- * viewer may see them AND hide=0; personal cards have no amounts at all.
+ * Always the signed-in person's own recap; the org card only for owner and
+ * admins. Org amounts appear only with hide=0; personal cards have no amounts.
  */
 export async function GET(request: Request) {
   const access = await getAccess();
@@ -24,6 +24,7 @@ export async function GET(request: Request) {
 
   let story;
   if (kind === "org") {
+    if (!canSeeOrgRecap(access)) return new Response("Not found", { status: 404 });
     const recap = await getOrgRecap(access.orgId, year);
     if (!recap) return new Response("Not found", { status: 404 });
     story = orgStory(recap, access.perms.has("financials"));
