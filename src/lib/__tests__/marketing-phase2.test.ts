@@ -314,7 +314,7 @@ test("validateSteps keeps messages in day order with what each channel needs", (
   assert.equal(validateSteps([]), "Add at least one message");
   assert.match(validateSteps([{ channel: "sms", delayDays: 3, subject: null, body: "Hello there" }, { channel: "sms", delayDays: 1, subject: null, body: "Hello again" }])!, /day order/);
   assert.match(validateSteps([{ channel: "email", delayDays: 0, subject: "", body: "Hello there" }])!, /subject/);
-  assert.match(validateSteps([{ channel: "sms", delayDays: 0, subject: null, body: "x".repeat(321) }])!, /320/);
+  assert.match(validateSteps([{ channel: "sms", delayDays: 0, subject: null, body: "x".repeat(500) }])!, /Keep it to 3/);
   for (const t of SEQUENCE_TEMPLATES) assert.equal(validateSteps(t.steps), null, t.key);
 });
 

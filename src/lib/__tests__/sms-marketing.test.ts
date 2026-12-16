@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isGsm7, smsParts, worstCase, withOptOut, costLine, textable, OPT_OUT_PLACEHOLDER, campaignStatusAfterBatch, renderForRecipient, sendStatus, openQuoteContacts } from "../sms-marketing";
+import { isGsm7, smsParts, worstCase, withOptOut, costLine, textable, OPT_OUT_PLACEHOLDER, campaignStatusAfterBatch, renderForRecipient, sendStatus, openQuoteContacts, sampleOptOutLink } from "../sms-marketing";
 import { signShortOptOut, verifyShortOptOut } from "../unsubscribe-token";
 
 test("smsParts: GSM-7 is 160 in one part, 153 per part after that", () => {
@@ -225,4 +225,10 @@ test("openQuoteContacts: customers with a quote in Quote sent, minus anyone foll
   const last = new Map([[1, "2026-12-14"], [3, "2026-12-10"]]);
   assert.deepEqual(openQuoteContacts(quotes, last, today).sort(), [11, 13]);
   assert.deepEqual(openQuoteContacts(quotes, new Map(), today).sort(), [10, 11, 13]);
+});
+
+test("sampleOptOutLink: as long as a real link on that host", () => {
+  assert.equal(sampleOptOutLink("zenobooks.co.ke"), OPT_OUT_PLACEHOLDER);
+  // A 5-character contact id and an 8-character signature, like a real code.
+  assert.equal(sampleOptOutLink("app.example.com").length, `app.example.com/s/${signShortOptOut(36 ** 5 - 1, "s")}`.length);
 });

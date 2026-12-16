@@ -24,11 +24,11 @@ import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, notEx
 import { isDemoOrg } from "@/lib/demo";
 import { getOrgSmsConfig, sendSms, normalizeKePhone, type SmsResult } from "@/lib/sms";
 import { optedOutPhones } from "@/lib/sms-audience";
-import { applyMerge } from "@/lib/email-marketing";
-import { sendMarketingEmails, senderFor, type OutgoingEmail } from "@/lib/marketing-mailer";
+import { sendMarketingEmails, senderFor, unsubscribeSecret, type OutgoingEmail } from "@/lib/marketing-mailer";
+import { optOutHost, optOutLink } from "@/lib/sms-opt-out";
 import { whoJoins, dueDate, shouldLeave, canReceive, quoteJoins, quoteEnrolmentsToStop, quoteStillOpen, quoteSchedule, followedUpRecently, withQuoteNumber, type ContactFacts, type QuoteFacts } from "@/lib/sequences";
 import { NUDGE_DAYS, FOLLOWED_UP_STATUSES } from "@/lib/deals-board";
-import { sendStatus } from "@/lib/sms-marketing";
+import { sendStatus, renderForRecipient } from "@/lib/sms-marketing";
 import { nairobiDateISO } from "@/lib/timezone";
 import { nowISO } from "@/lib/money";
 
@@ -199,6 +199,8 @@ async function runOrg(orgId: number, seqs: Seq[], today: string) {
   const sms = await getOrgSmsConfig(orgId);
   // Numbers an opted-out contact holds: no SMS step goes to them through another contact.
   const blockedPhones = sms ? await optedOutPhones(orgId) : new Set<string>();
+  // Every marketing text ends with the contact's short opt-out link, as SMS campaigns do.
+  const optOut = sms ? { host: await optOutHost(), secret: unsubscribeSecret() } : null;
   const canEmail = !!senderFor(o);
   const now = nowISO();
   const emails: (OutgoingEmail & { stepId: number; quoteId: number | null; sendId: number | null })[] = [];
@@ -244,13 +246,15 @@ async function runOrg(orgId: number, seqs: Seq[], today: string) {
       if (!sms) { records.push({ ...base, toAddress: ok.to, status: "skipped", error: "SMS not set up" }); out.skipped++; continue; }
       const phone = normalizeKePhone(ok.to);
       if (phone && blockedPhones.has(phone)) { records.push({ ...base, toAddress: phone, status: "skipped", error: "number opted out" }); out.skipped++; continue; }
+      // Rendered as a campaign text is (a name that would make it too long becomes "there"), before any claim.
+      const rendered = renderForRecipient(fill(step.body), { name: p.name, business: o.name, promoCode: promoOf(s), link: optOutLink(optOut!.host, p.id, optOut!.secret) });
+      if ("error" in rendered) { records.push({ ...base, toAddress: ok.to, status: "skipped", error: rendered.error }); out.skipped++; continue; }
       let sendId: number | null = null;
       if (quote) {
         sendId = await claimQuoteSend({ ...base, quoteId: quote.id, toAddress: ok.to }, list.map((x) => x.id));
         if (sendId === null) { out.skipped++; continue; }
       }
-      const text = applyMerge(fill(step.body), { name: p.name, business: o.name, promoCode: promoOf(s) });
-      const r = await sendSms(sms, ok.to, text).catch((err): SmsResult => ({ ok: false, error: String(err) }));
+      const r = await sendSms(sms, ok.to, rendered.text).catch((err): SmsResult => ({ ok: false, error: String(err) }));
       // No answer from the provider: `unknown`, which blocks any resend like `sent` does.
       const status = sendStatus(r);
       const result = { status, providerId: r.providerRef ?? null, error: r.ok ? null : (r.error ?? "failed").slice(0, 300) };

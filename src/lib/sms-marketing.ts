@@ -64,8 +64,11 @@ export function withOptOut(text: string, link: string): string {
   return `${text}\nOpt out: ${link}`;
 }
 
+/** A link as long as a real `/s/<code>` one on this host (5-character contact id), for counting parts. */
+export const sampleOptOutLink = (host: string) => `${host}/s/zzzzz.AAAAAAAA`;
+
 /** As long as a real `/s/<code>` link (5-character id), for counting before links exist. */
-export const OPT_OUT_PLACEHOLDER = "zenobooks.co.ke/s/zzzzz.AAAAAAAA";
+export const OPT_OUT_PLACEHOLDER = sampleOptOutLink("zenobooks.co.ke");
 
 /** "412 people × 2 parts = 824 SMS", plus the cost when a price per SMS is set. */
 export function costLine(people: number, parts: number, pricePerSmsCents: number | null): { sms: number; cents: number | null } {

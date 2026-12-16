@@ -24,12 +24,11 @@ import { getUser } from "@/lib/supabase/server";
 import { unfilledFields } from "@/lib/email-marketing";
 import { SEGMENTS } from "@/lib/marketing-data";
 import { unsubscribeSecret } from "@/lib/marketing-mailer";
-import { appOrigin } from "@/lib/receipts/tokens";
+import { optOutHost, optOutLink } from "@/lib/sms-opt-out";
 import { getOrgSmsConfig, sendSms, normalizeKePhone, type SmsResult } from "@/lib/sms";
 import { loadSmsAudience, optedOutPhones, type SmsAudienceType } from "@/lib/sms-audience";
-import { signShortOptOut } from "@/lib/unsubscribe-token";
 import {
-  smsParts, worstCase, withOptOut, campaignStatusAfterBatch, renderForRecipient,
+  smsParts, worstCase, withOptOut, campaignStatusAfterBatch, renderForRecipient, sampleOptOutLink as sampleLink,
   SMS_BATCH, MAX_SMS_PARTS, type SmsRecipientCounts,
 } from "@/lib/sms-marketing";
 
@@ -57,14 +56,6 @@ const done = () => {
   revalidatePath("/marketing", "layout");
   revalidatePath("/marketing/sms");
 };
-
-/** The host opt-out links use, without the scheme, e.g. `zenobooks.co.ke`. */
-async function optOutHost(): Promise<string> {
-  const origin = await appOrigin();
-  return origin.replace(/^https?:\/\//, "") || "zenobooks.co.ke";
-}
-/** A link as long as a real one on this host (5-character contact id), for counting parts. */
-const sampleLink = (host: string) => `${host}/s/zzzzz.AAAAAAAA`;
 
 /** The price per SMS is a money figure: only people who may see money get it. */
 const seesMoney = (a: Access) => a.perms.has("financials") || a.perms.has("marketing_financials");
@@ -361,7 +352,7 @@ export async function sendSmsBatchAction(id: number): Promise<Result<{
             if (!now || now.archived) return { status: "failed", error: "Contact removed before sending", providerId: null, attempted: false };
             if (now.consent === "opted_out" || blocked.has(r.phone)) return { status: "failed", error: "Opted out before sending", providerId: null, attempted: false };
             const rendered = renderForRecipient(c.message, {
-              name: r.contact_name ?? "", business, promoCode, link: `${host}/s/${signShortOptOut(r.contact_id, secret)}`,
+              name: r.contact_name ?? "", business, promoCode, link: optOutLink(host, r.contact_id, secret),
             });
             if ("error" in rendered) return { status: "failed", error: rendered.error, providerId: null, attempted: false };
             let res: SmsResult;

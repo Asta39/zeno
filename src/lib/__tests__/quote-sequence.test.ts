@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { quoteJoins, quoteEnrolmentsToStop, quoteStillOpen, quoteSchedule, followedUpRecently, withQuoteNumber, quoteFieldMisused, triggerOf, shouldLeave, SEQUENCE_TEMPLATES, validateSteps, type QuoteFacts } from "../sequences";
+import { quoteJoins, quoteEnrolmentsToStop, quoteStillOpen, quoteSchedule, followedUpRecently, withQuoteNumber, quoteFieldMisused, triggerOf, shouldLeave, SEQUENCE_TEMPLATES, validateSteps, smsStepParts, type QuoteFacts } from "../sequences";
 
 const TODAY = "2026-12-16";
 const ON = "2026-12-10T08:30:00.000Z"; // the sequence was switched on
@@ -137,4 +137,22 @@ test("A on Dec 1 accepted Dec 5, B on Dec 5: B joins on Dec 6 and its day-3 step
   const active = new Set(had.filter((e) => e.status === "active" && !stop.includes(e.id)).map((e) => e.contactId));
   assert.deepEqual(quoteJoins(on, "2026-12-06", [B], active, new Set([1])), [{ contactId: 10, quoteId: 2 }]);
   assert.deepEqual(quoteSchedule(B.date, "2026-12-06", steps), { nextStep: 0, nextDue: "2026-12-08" });
+});
+
+test("smsStepParts: a sequence SMS is counted with its opt-out link, merge fields at their longest", () => {
+  const v = { business: "Duka", promoCode: null, link: "zenobooks.co.ke/s/zzzzz.AAAAAAAA" };
+  // 42 characters of "\nOpt out: <link>" ride along with every text.
+  assert.equal(smsStepParts("x".repeat(118), v), 1);
+  assert.equal(smsStepParts("x".repeat(119), v), 2);
+  // {first_name} counts as a long name, {quote_number} as a long number.
+  assert.equal(smsStepParts("Hi {first_name}, any news on {quote_number}?", v), 1);
+  assert.ok(smsStepParts("{business} " + "x".repeat(100), { ...v, business: "B".repeat(60) }) === 2);
+});
+
+test("validateSteps: an SMS step must fit 3 SMS with its opt-out link", () => {
+  const v = { business: "Duka", promoCode: null, link: "zenobooks.co.ke/s/zzzzz.AAAAAAAA" };
+  const step = (n: number) => [{ channel: "sms" as const, delayDays: 0, subject: null, body: "x".repeat(n) }];
+  // 3 parts is 459 GSM characters, less the 42 of the opt-out line.
+  assert.equal(validateSteps(step(417), v), null);
+  assert.match(validateSteps(step(418), v) ?? "", /opt-out link.*4 SMS.*3/);
 });

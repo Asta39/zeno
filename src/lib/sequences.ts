@@ -3,6 +3,7 @@
  * someone leaves, and whether a step may go to them. Pure, so it's tested.
  */
 import { addDays } from "@/lib/email-marketing";
+import { smsParts, worstCase, withOptOut, MAX_SMS_PARTS, OPT_OUT_PLACEHOLDER } from "@/lib/sms-marketing";
 
 export const SEQUENCE_TRIGGERS = [
   { key: "new_lead", label: "A new lead is added", hint: "A customer contact added after you turn this on (by hand or through a form) who hasn't bought yet. They leave the moment they buy.", stopsOnPurchase: true },
@@ -16,12 +17,31 @@ export const triggerOf = (key: string) => SEQUENCE_TRIGGERS.find((t) => t.key ==
 
 export const MAX_STEPS = 6;
 export const MAX_DELAY_DAYS = 120;
-export const SMS_MAX = 320; // two SMS pages
 
 export interface StepInput { channel: "email" | "sms"; delayDays: number; subject: string | null; body: string }
 
-/** Steps must be in time order (day 0, 3, 7…), within limits, with what each channel needs. */
-export function validateSteps(steps: StepInput[]): string | null {
+/** What an SMS step is filled with: the business name, the promo code and a sample opt-out link on this host. */
+export interface SmsStepContext { business: string; promoCode: string | null; link: string }
+
+/** A long quote number, for counting {quote_number} before a quote fills it. */
+const WORST_QUOTE_NUMBER = "QT-000000";
+
+/**
+ * How many SMS a sequence text can run to: merge fields at their longest
+ * (as SMS campaigns count them) and the opt-out line every marketing text
+ * ends with.
+ */
+export function smsStepParts(body: string, v: SmsStepContext): number {
+  return smsParts(withOptOut(worstCase(withQuoteNumber(body.trim(), WORST_QUOTE_NUMBER), v), v.link));
+}
+
+/**
+ * Steps must be in time order (day 0, 3, 7…), within limits, with what each
+ * channel needs. SMS steps must fit MAX_SMS_PARTS with their opt-out link,
+ * counted with `sms` (the save passes the org's own; the default has no
+ * business name and the standard link).
+ */
+export function validateSteps(steps: StepInput[], sms: SmsStepContext = { business: "", promoCode: null, link: OPT_OUT_PLACEHOLDER }): string | null {
   if (steps.length === 0) return "Add at least one message";
   if (steps.length > MAX_STEPS) return `Keep it to ${MAX_STEPS} messages or fewer`;
   let prev = -1;
@@ -34,7 +54,10 @@ export function validateSteps(steps: StepInput[]): string | null {
     if (s.channel !== "email" && s.channel !== "sms") return `Message ${n}: pick email or SMS`;
     if (s.body.trim().length < 5) return `Message ${n} is empty`;
     if (s.channel === "email" && !s.subject?.trim()) return `Message ${n}: add a subject`;
-    if (s.channel === "sms" && s.body.trim().length > SMS_MAX) return `Message ${n}: SMS must be ${SMS_MAX} characters or fewer`;
+    if (s.channel === "sms") {
+      const parts = smsStepParts(s.body, sms);
+      if (parts > MAX_SMS_PARTS) return `Message ${n}: with the opt-out link this text can run to ${parts} SMS. Keep it to ${MAX_SMS_PARTS}.`;
+    }
   }
   return null;
 }

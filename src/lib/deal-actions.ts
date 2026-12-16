@@ -205,6 +205,7 @@ export async function sendQuoteFollowUpAction(quoteId: number, text: string): Pr
         return row.id;
       });
 
+      // No opt-out link: a 1:1 follow-up about the customer's own quote, not marketing (sequence texts carry one).
       const r = await sendSms(cfg, to, message).catch((err): SmsResult => ({ ok: false, error: String(err) }));
       const status = sendStatus(r);
       const error = r.ok ? null : (r.error ?? "failed").slice(0, 300);

@@ -8,6 +8,8 @@ import { triggerOf } from "@/lib/sequences";
 import { marketingAccess, Tile } from "../../../shared";
 import { EmailNav, DomainBanner } from "../../shared";
 import { loadEmailOptions } from "../../load";
+import { sampleOptOutLink } from "@/lib/sms-marketing";
+import { optOutHost } from "@/lib/sms-opt-out";
 import { SequenceEditor, SequenceControls, StopEnrollment } from "../SequenceForms";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +36,8 @@ export default async function SequencePage(props: { params: Promise<{ id: string
   });
   if (!data) notFound();
   const { s, steps, sends, people, opts } = data;
+  // SMS steps are counted with an opt-out link as long as the real ones on this host.
+  const optOutSample = sampleOptOutLink(await optOutHost());
   const n = (stepId: number, status: string) => sends.find((x) => x.stepId === stepId && x.status === status)?.n ?? 0;
   const usesEmail = steps.some((x) => x.channel === "email");
   const inNow = people.filter((p) => p.status === "active").length;
@@ -54,6 +58,8 @@ export default async function SequencePage(props: { params: Promise<{ id: string
       )}
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
         <SequenceEditor
+          business={access.orgRow.name}
+          optOutSample={optOutSample}
           locked={s.active}
           campaigns={opts.campaigns.filter((c) => c.status !== "done" || c.id === s.marketingCampaignId)}
           promos={opts.promos}
