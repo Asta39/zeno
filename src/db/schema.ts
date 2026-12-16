@@ -34,6 +34,20 @@ export const org = pgTable("org", {
    *  to it, same idea as the logo/brand color but for the website itself. */
   website: text("website"),
   logoUrl: text("logo_url"),
+  /** Marketing email: the company's own sending domain, verified in Resend.
+   *  Marketing email is only sent once status is "verified". */
+  emailDomain: text("email_domain"),
+  emailDomainId: text("email_domain_id"),
+  emailDomainStatus: text("email_domain_status"), // not_started | pending | verified | failed | partially_verified | partially_failed
+  emailDomainRecords: text("email_domain_records"), // JSON of the DNS records Resend asks for
+  emailFromName: text("email_from_name"),
+  emailFromLocal: text("email_from_local"), // the part before @, e.g. "hello"
+  emailReplyTo: text("email_reply_to"),
+  /** Link-in-bio page at /p/<slug>/join. */
+  bioEnabled: boolean("bio_enabled").notNull().default(false),
+  bioHeadline: text("bio_headline"),
+  bioText: text("bio_text"),
+  bioFormId: integer("bio_form_id"),
   brandColor: text("brand_color").notNull().default("#0f766e"),
   invoicePrefix: text("invoice_prefix").notNull().default("INV-"),
   invoiceTemplate: text("invoice_template").notNull().default("default"),
@@ -215,6 +229,8 @@ export const contacts = pgTable("contacts", {
    *  unknown | granted | opted_out. Opted-out contacts are skipped by every bulk send. */
   marketingConsent: text("marketing_consent").notNull().default("unknown"),
   marketingConsentAt: text("marketing_consent_at"),
+  /** Tracked link that brought this contact in (lead form submissions). */
+  firstLinkId: integer("first_link_id"),
   nextFollowUpAt: text("next_follow_up_at"),
   assignedMemberId: integer("assigned_member_id"),
   createdAt: text("created_at").notNull(),
@@ -1758,4 +1774,273 @@ export const yearReviews = pgTable("year_reviews", {
   computedAt: text("computed_at").notNull(),
 }, (t) => ({
   orgKindSubjectYearUnique: uniqueIndex("idx_year_reviews_unique").on(t.orgId, t.kind, t.subject, t.year),
+}));
+
+// ── Marketing Phase 2: social workspace ─────────────────────────────────────
+
+/** A brand profile on a social platform (one row per handle). */
+export const socialAccounts = pgTable("social_accounts", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  platform: text("platform").notNull(), // SOCIAL_PLATFORMS key
+  handle: text("handle").notNull(),
+  url: text("url"),
+  ownerMemberId: integer("owner_member_id"),
+  goal: text("goal"),
+  archived: boolean("archived").notNull().default(false),
+  createdAt: text("created_at").notNull(),
+}, (t) => ({
+  orgIdx: index("idx_social_accounts_org").on(t.orgId),
+}));
+
+/** Follower count for an account on a date (one per day). */
+export const socialFollowerCounts = pgTable("social_follower_counts", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  accountId: integer("account_id").notNull(),
+  date: text("date").notNull(),
+  followers: integer("followers").notNull(),
+}, (t) => ({
+  accountDateUnique: uniqueIndex("idx_social_follower_counts_unique").on(t.accountId, t.date),
+}));
+
+/** The org's content themes, so the calendar can show the monthly mix. */
+export const contentPillars = pgTable("content_pillars", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  name: text("name").notNull(),
+  color: text("color").notNull().default("#6366f1"),
+  description: text("description"),
+  archived: boolean("archived").notNull().default(false),
+  createdAt: text("created_at").notNull(),
+}, (t) => ({
+  orgIdx: index("idx_content_pillars_org").on(t.orgId),
+}));
+
+/** One planned or published post on one social account, with its results. */
+export const socialPosts = pgTable("social_posts", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  accountId: integer("account_id"),
+  title: text("title").notNull(),
+  format: text("format"), // POST_FORMATS key
+  pillarId: integer("pillar_id"),
+  caption: text("caption"),
+  link: text("link"),
+  assetIds: text("asset_ids"), // JSON array of marketing_assets ids
+  marketingCampaignId: integer("marketing_campaign_id"),
+  status: text("status").notNull().default("idea"), // idea | drafting | in_review | approved | scheduled | posted
+  assigneeMemberId: integer("assignee_member_id"),
+  /** Planned publish date (and optional HH:MM). */
+  planDate: text("plan_date"),
+  planTime: text("plan_time"),
+  /** When it actually went out: ISO date-time (local, no zone). */
+  postedAt: text("posted_at"),
+  postUrl: text("post_url"),
+  paid: boolean("paid").notNull().default(false),
+  reviewNote: text("review_note"),
+  approvedByMemberId: integer("approved_by_member_id"),
+  approvedAt: text("approved_at"),
+  createdByMemberId: integer("created_by_member_id"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+  // Results, typed in or imported from a platform export.
+  reach: integer("reach"),
+  impressions: integer("impressions"),
+  views: integer("views"),
+  likes: integer("likes"),
+  comments: integer("comments"),
+  shares: integer("shares"),
+  saves: integer("saves"),
+  profileVisits: integer("profile_visits"),
+  linkClicks: integer("link_clicks"),
+  messages: integer("messages"),
+  leads: integer("leads"),
+  metricsUpdatedAt: text("metrics_updated_at"),
+}, (t) => ({
+  orgDateIdx: index("idx_social_posts_org_date").on(t.orgId, t.planDate),
+}));
+
+/** Brand assets: uploaded files, or saved text (captions, hashtag sets, colours). */
+export const marketingAssets = pgTable("marketing_assets", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  kind: text("kind").notNull(), // ASSET_KINDS key
+  name: text("name").notNull(),
+  url: text("url"),
+  storagePath: text("storage_path"),
+  textValue: text("text_value"),
+  mime: text("mime"),
+  bytes: integer("bytes"),
+  createdByMemberId: integer("created_by_member_id"),
+  createdAt: text("created_at").notNull(),
+}, (t) => ({
+  orgIdx: index("idx_marketing_assets_org").on(t.orgId),
+}));
+
+// ── Marketing Phase 2: lead capture ─────────────────────────────────────────
+
+/** Short link (/l/<code>) that counts clicks and carries source and campaign. */
+export const trackedLinks = pgTable("tracked_links", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  code: text("code").notNull(),
+  label: text("label").notNull(),
+  destination: text("destination").notNull(),
+  source: text("source"), // LEAD_SOURCES
+  medium: text("medium"), // LINK_MEDIUMS key
+  marketingCampaignId: integer("marketing_campaign_id"),
+  socialPostId: integer("social_post_id"),
+  active: boolean("active").notNull().default(true),
+  createdAt: text("created_at").notNull(),
+}, (t) => ({
+  codeUnique: uniqueIndex("idx_tracked_links_code").on(t.code),
+  orgIdx: index("idx_tracked_links_org").on(t.orgId),
+}));
+
+export const trackedLinkClicks = pgTable("tracked_link_clicks", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  linkId: integer("link_id").notNull(),
+  at: text("at").notNull(),
+  device: text("device"), // mobile | desktop
+  referrer: text("referrer"), // host only
+}, (t) => ({
+  orgLinkIdx: index("idx_tracked_link_clicks_org").on(t.orgId, t.linkId),
+}));
+
+/** Public sign-up form at /p/<slug>/f/<form slug>. */
+export const leadForms = pgTable("lead_forms", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  slug: text("slug").notNull(),
+  title: text("title").notNull(),
+  intro: text("intro"),
+  askEmail: boolean("ask_email").notNull().default(true),
+  requireEmail: boolean("require_email").notNull().default(false),
+  askCompany: boolean("ask_company").notNull().default(false),
+  askMessage: boolean("ask_message").notNull().default(true),
+  askSource: boolean("ask_source").notNull().default(true),
+  consentText: text("consent_text"),
+  thankYou: text("thank_you"),
+  marketingCampaignId: integer("marketing_campaign_id"),
+  assignMemberId: integer("assign_member_id"),
+  active: boolean("active").notNull().default(true),
+  createdAt: text("created_at").notNull(),
+}, (t) => ({
+  orgSlugUnique: uniqueIndex("idx_lead_forms_org_slug").on(t.orgId, t.slug),
+}));
+
+export const leadFormSubmissions = pgTable("lead_form_submissions", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  formId: integer("form_id").notNull(),
+  contactId: integer("contact_id").notNull(),
+  linkId: integer("link_id"),
+  newContact: boolean("new_contact").notNull(),
+  utmSource: text("utm_source"),
+  utmMedium: text("utm_medium"),
+  utmCampaign: text("utm_campaign"),
+  createdAt: text("created_at").notNull(),
+}, (t) => ({
+  orgFormIdx: index("idx_lead_form_submissions_org").on(t.orgId, t.formId),
+}));
+
+/** Buttons on the link-in-bio page; each points at a tracked link. */
+export const bioLinks = pgTable("bio_links", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  trackedLinkId: integer("tracked_link_id").notNull(),
+  label: text("label").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+}, (t) => ({
+  orgIdx: index("idx_bio_links_org").on(t.orgId),
+}));
+
+// ── Marketing Phase 2: email and follow-up sequences ────────────────────────
+
+export const emailCampaigns = pgTable("email_campaigns", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  name: text("name").notNull(),
+  subject: text("subject").notNull(),
+  /** Second subject line for an A/B test; recipients are split in half. */
+  subjectB: text("subject_b"),
+  body: text("body").notNull(),
+  audienceType: text("audience_type").notNull(), // all | group | segment
+  audienceKey: text("audience_key"),
+  marketingCampaignId: integer("marketing_campaign_id"),
+  promoCodeId: integer("promo_code_id"),
+  status: text("status").notNull().default("draft"), // draft | sending | sent
+  recipients: integer("recipients").notNull().default(0),
+  sentCount: integer("sent_count").notNull().default(0),
+  failedCount: integer("failed_count").notNull().default(0),
+  sentAt: text("sent_at"),
+  createdByMemberId: integer("created_by_member_id"),
+  createdAt: text("created_at").notNull(),
+}, (t) => ({
+  orgIdx: index("idx_email_campaigns_org").on(t.orgId),
+}));
+
+/** Automatic follow-ups: a trigger enrols contacts, then steps go out by day. */
+export const marketingSequences = pgTable("marketing_sequences", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  name: text("name").notNull(),
+  trigger: text("trigger").notNull(), // SEQUENCE_TRIGGERS key
+  active: boolean("active").notNull().default(false),
+  activatedAt: text("activated_at"),
+  marketingCampaignId: integer("marketing_campaign_id"),
+  /** Fills {promo_code} in this sequence's messages. */
+  promoCodeId: integer("promo_code_id"),
+  createdAt: text("created_at").notNull(),
+}, (t) => ({
+  orgIdx: index("idx_marketing_sequences_org").on(t.orgId),
+}));
+
+export const sequenceSteps = pgTable("sequence_steps", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  sequenceId: integer("sequence_id").notNull(),
+  stepOrder: integer("step_order").notNull(),
+  delayDays: integer("delay_days").notNull().default(0),
+  channel: text("channel").notNull(), // email | sms
+  subject: text("subject"),
+  body: text("body").notNull(),
+}, (t) => ({
+  seqIdx: index("idx_sequence_steps_seq").on(t.sequenceId),
+}));
+
+export const sequenceEnrollments = pgTable("sequence_enrollments", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  sequenceId: integer("sequence_id").notNull(),
+  contactId: integer("contact_id").notNull(),
+  enrolledAt: text("enrolled_at").notNull(),
+  nextStep: integer("next_step").notNull().default(0), // index into the ordered steps
+  nextDue: text("next_due"), // date
+  status: text("status").notNull().default("active"), // active | done | stopped
+}, (t) => ({
+  seqContactUnique: uniqueIndex("idx_sequence_enrollments_unique").on(t.sequenceId, t.contactId),
+  orgDueIdx: index("idx_sequence_enrollments_due").on(t.orgId, t.status, t.nextDue),
+}));
+
+/** Every marketing email or SMS sent to one contact (campaigns and sequences). */
+export const marketingSends = pgTable("marketing_sends", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => org.id),
+  channel: text("channel").notNull(), // email | sms
+  emailCampaignId: integer("email_campaign_id"),
+  sequenceStepId: integer("sequence_step_id"),
+  contactId: integer("contact_id").notNull(),
+  toAddress: text("to_address").notNull(),
+  variant: text("variant"), // A | B
+  status: text("status").notNull(), // sent | failed
+  providerId: text("provider_id"),
+  error: text("error"),
+  sentAt: text("sent_at").notNull(),
+}, (t) => ({
+  orgCampaignIdx: index("idx_marketing_sends_campaign").on(t.orgId, t.emailCampaignId),
+  orgContactIdx: index("idx_marketing_sends_contact").on(t.orgId, t.contactId),
 }));

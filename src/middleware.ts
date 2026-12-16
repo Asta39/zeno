@@ -27,7 +27,9 @@ export async function middleware(request: NextRequest) {
   // Public receipt links: the token in the URL is the credential.
   // Customer portal (/p/) authenticates with its own phone+OTP session.
   // Rate-limited to blunt token brute-forcing and scraping.
-  if (path.startsWith("/r/") || path.startsWith("/p/") || path.startsWith("/portal/")) {
+  // Tracked short links (/l/) and marketing unsubscribe pages (/u/,
+  // /api/unsubscribe/) are public too: the code or signed token is the key.
+  if (path.startsWith("/r/") || path.startsWith("/p/") || path.startsWith("/portal/") || path.startsWith("/l/") || path.startsWith("/u/") || path.startsWith("/api/unsubscribe/")) {
     if (!rateLimit(`pub:${clientIp(request)}`, 60, 60_000)) {
       return new NextResponse("Too many requests", { status: 429 });
     }

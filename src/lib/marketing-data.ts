@@ -1,8 +1,9 @@
-import { db, accounts, journalEntries, journalLines, documents, contacts, campaigns, campaignRecipients, marketingCampaigns, promoCodes } from "@/db";
+import { db, accounts, journalEntries, journalLines, documents, contacts, campaigns, campaignRecipients, marketingCampaigns, promoCodes, trackedLinks, trackedLinkClicks, leadFormSubmissions, socialPosts, socialAccounts, socialFollowerCounts, marketingSends } from "@/db";
 import { currentOrgId } from "@/lib/org";
 import { and, eq, inArray, isNotNull, lte, notInArray, sql } from "drizzle-orm";
 import { addDays, daysBetween, monthRanges, type KpiDef, type Range } from "./kpis";
 import { MARKETING_ACCOUNT_CODE, normalizeSource, type LeadSource } from "./marketing";
+import { engagements, hasMetrics } from "./social";
 
 /**
  * Marketing analytics: leads, customers, attributed revenue, marketing
@@ -65,7 +66,40 @@ export interface MarketingData {
   sms: { date: string; ok: boolean; smsCampaignId: number }[];
   /** First invoice date per contact. */
   firstInvoice: Map<number, string>;
+  /** Tracked-link clicks per day and link (crawlers excluded). */
+  clicks: { date: string; linkId: number; source: LeadSource | null; n: number }[];
+  /** Lead-form sign-ups. */
+  formSignups: { date: string; newContact: boolean; source: LeadSource | null }[];
+  /** Published social posts. */
+  posts: MkPost[];
+  /** Follower counts per social account. */
+  followers: { accountId: number; platform: string; date: string; followers: number }[];
+  /** Marketing emails and follow-up messages (not skipped ones). */
+  sends: { date: string; channel: string; kind: "campaign" | "followup"; ok: boolean }[];
 }
+
+export interface MkPost {
+  id: number;
+  platform: string;
+  /** YYYY-MM-DDTHH:MM */
+  postedAt: string;
+  format: string | null;
+  paid: boolean;
+  reach: number | null;
+  impressions: number | null;
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  saves: number | null;
+  linkClicks: number | null;
+  leads: number | null;
+}
+
+/** Social platform key → the lead source it feeds. */
+export const PLATFORM_SOURCE: Record<string, LeadSource> = {
+  instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook", linkedin: "LinkedIn", x: "X (Twitter)", youtube: "YouTube", whatsapp: "WhatsApp", threads: "Instagram",
+};
 
 const INVOICE_EXCLUDED = ["draft", "void"];
 const SPEND_EXCLUDED = ["draft", "void", "pending_approval"];
@@ -111,6 +145,30 @@ export async function loadMarketingData(to: string): Promise<MarketingData> {
       .where(eq(campaigns.orgId, orgId)),
   ]);
 
+  const [clickRows, signupRows, postRows, followerRows, sendRows] = await Promise.all([
+    db.select({ date: sql<string>`substr(${trackedLinkClicks.at}, 1, 10)`, linkId: trackedLinkClicks.linkId, source: trackedLinks.source, n: sql<number>`count(*)::int` })
+      .from(trackedLinkClicks).innerJoin(trackedLinks, eq(trackedLinks.id, trackedLinkClicks.linkId))
+      .where(and(eq(trackedLinkClicks.orgId, orgId), lte(trackedLinkClicks.at, `${to}T23:59:59`)))
+      .groupBy(sql`substr(${trackedLinkClicks.at}, 1, 10)`, trackedLinkClicks.linkId, trackedLinks.source),
+    db.select({ at: leadFormSubmissions.createdAt, newContact: leadFormSubmissions.newContact, source: contacts.source })
+      .from(leadFormSubmissions).leftJoin(contacts, eq(contacts.id, leadFormSubmissions.contactId))
+      .where(and(eq(leadFormSubmissions.orgId, orgId), lte(leadFormSubmissions.createdAt, `${to}T23:59:59`))),
+    db.select({
+        id: socialPosts.id, platform: socialAccounts.platform, postedAt: socialPosts.postedAt, format: socialPosts.format, paid: socialPosts.paid,
+        reach: socialPosts.reach, impressions: socialPosts.impressions, views: socialPosts.views, likes: socialPosts.likes, comments: socialPosts.comments,
+        shares: socialPosts.shares, saves: socialPosts.saves, linkClicks: socialPosts.linkClicks, leads: socialPosts.leads,
+      })
+      .from(socialPosts).innerJoin(socialAccounts, eq(socialAccounts.id, socialPosts.accountId))
+      .where(and(eq(socialPosts.orgId, orgId), eq(socialPosts.status, "posted"), isNotNull(socialPosts.postedAt), lte(socialPosts.postedAt, `${to}T23:59`))),
+    db.select({ accountId: socialFollowerCounts.accountId, platform: socialAccounts.platform, date: socialFollowerCounts.date, followers: socialFollowerCounts.followers })
+      .from(socialFollowerCounts).innerJoin(socialAccounts, eq(socialAccounts.id, socialFollowerCounts.accountId))
+      .where(and(eq(socialFollowerCounts.orgId, orgId), lte(socialFollowerCounts.date, to))),
+    db.select({ date: sql<string>`substr(${marketingSends.sentAt}, 1, 10)`, channel: marketingSends.channel, followup: sql<boolean>`${marketingSends.sequenceStepId} is not null`, status: marketingSends.status, n: sql<number>`count(*)::int` })
+      .from(marketingSends)
+      .where(and(eq(marketingSends.orgId, orgId), lte(marketingSends.sentAt, `${to}T23:59:59`), inArray(marketingSends.status, ["sent", "failed"])))
+      .groupBy(sql`substr(${marketingSends.sentAt}, 1, 10)`, marketingSends.channel, sql`${marketingSends.sequenceStepId} is not null`, marketingSends.status),
+  ]);
+
   const invoices: MkInvoice[] = invoiceRows.map((r) => ({ ...r, netCents: Number(r.netCents) }));
   const firstInvoice = new Map<number, string>();
   for (const inv of invoices) if (inv.contactId && !firstInvoice.has(inv.contactId)) firstInvoice.set(inv.contactId, inv.date);
@@ -124,6 +182,11 @@ export async function loadMarketingData(to: string): Promise<MarketingData> {
     sms: smsRows
       .map((r) => ({ date: (r.sentAt ?? r.campaignSentAt ?? "").slice(0, 10), ok: r.status === "sent", smsCampaignId: r.smsCampaignId }))
       .filter((r) => r.date && r.date <= to),
+    clicks: clickRows.map((r) => ({ date: r.date, linkId: r.linkId, source: normalizeSource(r.source), n: Number(r.n) })),
+    formSignups: signupRows.map((r) => ({ date: r.at.slice(0, 10), newContact: r.newContact, source: normalizeSource(r.source) })),
+    posts: postRows.map((r) => ({ ...r, postedAt: r.postedAt! })),
+    followers: followerRows,
+    sends: sendRows.flatMap((r) => Array.from({ length: Number(r.n) }, () => ({ date: r.date, channel: r.channel, kind: r.followup ? "followup" as const : "campaign" as const, ok: r.status === "sent" }))),
   };
 }
 
@@ -157,6 +220,17 @@ export interface MarketingSnapshot {
   spendCents: number;
   smsAttempted: number;
   smsDelivered: number;
+  linkClicks: number;
+  formSignups: number;
+  formNewLeads: number;
+  postsPublished: number;
+  /** Reach (or views, or impressions) of posts published in the period that have numbers. */
+  socialReach: number;
+  socialEngagements: number;
+  /** Net follower change across accounts with a count before and in the period; null without data. */
+  followerGrowth: number | null;
+  emailsSent: number;
+  followUpsSent: number;
 }
 
 const inRange = (d: string, r: Range) => d >= r.from && d <= r.to;
@@ -224,6 +298,10 @@ export function marketingSnapshot(data: MarketingData, range: Range): MarketingS
 
   const spendCents = data.spendByDay.reduce((s, r) => (inRange(r.date, range) ? s + r.cents : s), 0);
   const sms = data.sms.filter((r) => inRange(r.date, range));
+  const posts = data.posts.filter((p) => inRange(p.postedAt.slice(0, 10), range));
+  const measured = posts.filter(hasMetrics);
+  const signups = data.formSignups.filter((r) => inRange(r.date, range));
+  const sends = data.sends.filter((r) => r.ok && inRange(r.date, range));
 
   return {
     days,
@@ -247,7 +325,31 @@ export function marketingSnapshot(data: MarketingData, range: Range): MarketingS
     spendCents,
     smsAttempted: sms.length,
     smsDelivered: sms.filter((r) => r.ok).length,
+    linkClicks: data.clicks.reduce((n, r) => (inRange(r.date, range) ? n + r.n : n), 0),
+    formSignups: signups.length,
+    formNewLeads: signups.filter((r) => r.newContact).length,
+    postsPublished: posts.length,
+    socialReach: measured.reduce((n, p) => n + (p.reach || p.views || p.impressions || 0), 0),
+    socialEngagements: measured.reduce((n, p) => n + engagements(p), 0),
+    followerGrowth: netFollowerGrowth(data.followers, range),
+    emailsSent: sends.filter((r) => r.channel === "email" && r.kind === "campaign").length,
+    followUpsSent: sends.filter((r) => r.kind === "followup").length,
   };
+}
+
+/** Sum over accounts of (last count in range − last count before it); accounts without both are left out. */
+export function netFollowerGrowth(counts: MarketingData["followers"], range: Range): number | null {
+  const byAccount = new Map<number, { date: string; followers: number }[]>();
+  for (const c of counts) byAccount.set(c.accountId, [...(byAccount.get(c.accountId) ?? []), c]);
+  let total: number | null = null;
+  for (const list of byAccount.values()) {
+    const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
+    const start = sorted.filter((c) => c.date < range.from).at(-1) ?? sorted.find((c) => inRange(c.date, range));
+    const end = sorted.filter((c) => inRange(c.date, range)).at(-1);
+    if (!start || !end || start === end) continue;
+    total = (total ?? 0) + (end.followers - start.followers);
+  }
+  return total;
 }
 
 export function monthlyMarketingSnapshots(data: MarketingData, to: string, count = 12) {
@@ -261,7 +363,7 @@ const pct = (v: number | null) => (v === null ? null : v * 100);
 const cac = (s: MarketingSnapshot) => div(s.spendCents, s.newCustomers);
 const revenuePerCustomer = (s: MarketingSnapshot) => div(s.lifetimeRevenueCents, s.everBuyers);
 
-export const MARKETING_KPI_GROUPS = ["Leads & acquisition", "Revenue & return", "Retention & loyalty", "Messaging"] as const;
+export const MARKETING_KPI_GROUPS = ["Leads & acquisition", "Revenue & return", "Retention & loyalty", "Social & lead capture", "Messaging"] as const;
 
 type MDef = KpiDef<MarketingSnapshot>;
 
@@ -293,6 +395,18 @@ export const MARKETING_KPIS: MDef[] = [
   { key: "ltv-cac", group: "Retention & loyalty", name: "Lifetime value to CAC", formula: "Lifetime revenue per customer ÷ cost per new customer (3 or more is healthy)", unit: "ratio", upIsGood: true, financial: true, value: (s) => { const c = cac(s); const v = revenuePerCustomer(s); return c && v !== null ? v / c : null; } },
 
   // Messaging
+  // Social & lead capture
+  { key: "link-clicks", group: "Social & lead capture", name: "Tracked link clicks", formula: "Clicks on your tracked links and QR codes (link previews and crawlers left out)", unit: "count", upIsGood: true, value: (s) => s.linkClicks },
+  { key: "form-signups", group: "Social & lead capture", name: "Form sign-ups", formula: "Lead forms submitted (existing contacts included)", unit: "count", upIsGood: true, value: (s) => s.formSignups },
+  { key: "form-new-leads", group: "Social & lead capture", name: "New leads from forms", formula: "Form sign-ups that created a new contact", unit: "count", upIsGood: true, value: (s) => s.formNewLeads },
+  { key: "posts-published", group: "Social & lead capture", name: "Posts published", formula: "Social posts marked posted in the period", unit: "count", upIsGood: null, value: (s) => s.postsPublished },
+  { key: "social-reach", group: "Social & lead capture", name: "Social reach", formula: "Reach (or views, or impressions) of posts published in the period, as entered or imported", unit: "count", upIsGood: true, value: (s) => s.socialReach },
+  { key: "engagement-rate", group: "Social & lead capture", name: "Engagement rate", formula: "Likes, comments, shares and saves ÷ reach × 100, for posts with numbers", unit: "pct", upIsGood: true, value: (s) => pct(div(s.socialEngagements, s.socialReach)) },
+  { key: "follower-growth", group: "Social & lead capture", name: "Follower growth", formula: "Net new followers across accounts with counts recorded", unit: "count", upIsGood: true, value: (s) => s.followerGrowth },
+
+  // Messaging
+  { key: "emails-sent", group: "Messaging", name: "Marketing emails sent", formula: "Email campaign messages accepted by the mail service", unit: "count", upIsGood: null, value: (s) => s.emailsSent },
+  { key: "follow-ups-sent", group: "Messaging", name: "Follow-up messages sent", formula: "Automatic follow-up emails and SMS sent", unit: "count", upIsGood: null, value: (s) => s.followUpsSent },
   { key: "sms-sent", group: "Messaging", name: "Campaign SMS sent", formula: "Bulk-SMS messages attempted in the period", unit: "count", upIsGood: null, value: (s) => s.smsAttempted },
   { key: "sms-delivery", group: "Messaging", name: "SMS delivery rate", formula: "Accepted by the SMS provider ÷ attempted × 100", unit: "pct", upIsGood: true, value: (s) => pct(div(s.smsDelivered, s.smsAttempted)) },
 ];

@@ -30,7 +30,7 @@ export const ORG_SCOPED_TABLES = [
   "cost_centers", "payment_runs", "payment_run_items", "budgets", "budget_lines",
   "external_loans", "external_loan_repayments", "external_loan_interest_schedule",
   "loan_manual_repayments", "salary_advance_requests", "payroll_run_attendance",
-  "item_boms", "campaigns", "marketing_campaigns", "promo_codes", "admin_churn_events", "org_admin_notes", "ledger_integrity_findings", "year_reviews",
+  "item_boms", "campaigns", "marketing_campaigns", "promo_codes", "social_accounts", "social_follower_counts", "content_pillars", "social_posts", "marketing_assets", "tracked_links", "tracked_link_clicks", "lead_forms", "lead_form_submissions", "bio_links", "email_campaigns", "marketing_sequences", "sequence_steps", "sequence_enrollments", "marketing_sends", "admin_churn_events", "org_admin_notes", "ledger_integrity_findings", "year_reviews",
 ] as const;
 
 /** Org data in tables with no org_id of their own — they belong to an org

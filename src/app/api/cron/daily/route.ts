@@ -6,6 +6,7 @@ import { sendEmail } from "@/lib/email/resend";
 import InvoiceReminder from "@/lib/email/templates/InvoiceReminder";
 import { fmtKES } from "@/lib/money";
 import { postDueLoanInterestAllOrgs } from "@/lib/external-loans";
+import { runSequencesAllOrgs, type RunSummary } from "@/lib/sequence-runner";
 
 export const dynamic = "force-dynamic";
 
@@ -112,8 +113,18 @@ export async function GET(request: Request) {
       console.error("Loan interest cron error:", e);
     }
 
+    // 5. Marketing follow-up sequences (enrol, then send due steps).
+    let followUps: RunSummary | null = null;
+    try {
+      followUps = await runSequencesAllOrgs(today);
+      if (followUps.errors.length) console.error("Follow-up sequences:", followUps.errors);
+    } catch (e) {
+      console.error("Follow-up sequences cron error:", e);
+    }
+
     return NextResponse.json({
       success: true,
+      followUps: followUps && { enrolled: followUps.enrolled, sent: followUps.sent, skipped: followUps.skipped, failed: followUps.failed, stopped: followUps.stopped, errors: followUps.errors.length },
       loanInterestPosted: loanInterest.posted,
       loanInterestFailed: loanInterest.failed.length,
       purgedOtps: otps.length,
