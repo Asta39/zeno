@@ -6,7 +6,8 @@
 import { db, org, contacts, marketingSequences, sequenceSteps, sequenceEnrollments, marketingSends, promoCodes } from "@/db";
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import { isDemoOrg } from "@/lib/demo";
-import { getOrgSmsConfig, sendSms } from "@/lib/sms";
+import { getOrgSmsConfig, sendSms, normalizeKePhone } from "@/lib/sms";
+import { optedOutPhones } from "@/lib/sms-audience";
 import { applyMerge } from "@/lib/email-marketing";
 import { sendMarketingEmails, senderFor, type OutgoingEmail } from "@/lib/marketing-mailer";
 import { whoJoins, dueDate, shouldLeave, canReceive, type ContactFacts } from "@/lib/sequences";
@@ -79,6 +80,8 @@ async function runOrg(orgId: number, seqs: Seq[], today: string) {
   const promoOf = (s: Seq) => promos.find((p) => p.id === s.promoCodeId)?.code ?? null;
   const seqById = new Map(seqs.map((s) => [s.id, s]));
   const sms = await getOrgSmsConfig(orgId);
+  // Numbers an opted-out contact holds: no SMS step goes to them through another contact.
+  const blockedPhones = sms ? await optedOutPhones(orgId) : new Set<string>();
   const canEmail = !!senderFor(o);
   const now = nowISO();
   const emails: (OutgoingEmail & { stepId: number })[] = [];
@@ -107,6 +110,8 @@ async function runOrg(orgId: number, seqs: Seq[], today: string) {
       emails.push({ recipient: { contactId: p.id, name: p.name, email: ok.to }, subject: step.subject ?? "", body: step.body, promoCode: promoOf(s), stepId: step.id });
     } else {
       if (!sms) { records.push({ ...base, toAddress: ok.to, status: "skipped", error: "SMS not set up" }); out.skipped++; continue; }
+      const phone = normalizeKePhone(ok.to);
+      if (phone && blockedPhones.has(phone)) { records.push({ ...base, toAddress: phone, status: "skipped", error: "number opted out" }); out.skipped++; continue; }
       const text = applyMerge(step.body, { name: p.name, business: o.name, promoCode: promoOf(s) });
       const r = await sendSms(sms, ok.to, text).catch((err) => ({ ok: false, error: String(err), providerRef: undefined }));
       records.push({ ...base, toAddress: ok.to, status: r.ok ? "sent" : "failed", providerId: r.providerRef ?? null, error: r.ok ? null : (r.error ?? "failed").slice(0, 300) });

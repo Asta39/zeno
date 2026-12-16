@@ -13,6 +13,7 @@ import { applyMerge } from "@/lib/email-marketing";
 import { getOrgSmsConfig, sendSms, normalizeKePhone } from "@/lib/sms";
 import { NUDGE_DAYS, quoteColumn } from "@/lib/deals-board";
 import { smsParts } from "@/lib/sms-marketing";
+import { optedOutPhones } from "@/lib/sms-audience";
 
 type Result<T = object> = ({ error?: undefined } & T) | { error: string };
 const fail = (e: unknown, fallback: string) => ({ error: e instanceof Error ? e.message : fallback });
@@ -28,6 +29,7 @@ export type FollowUpDefaults = { text: string; to: string | null; reason: string
 // One lookup per request.
 const smsConfig = cache(getOrgSmsConfig);
 const orgName = cache(async () => (await getOrg()).name);
+const blockedPhones = cache(optedOutPhones);
 
 function requirePipeline(access: Access | null): Access {
   if (!access) throw new Error("Not signed in");
@@ -81,11 +83,13 @@ function notWaiting(q: QuoteRow, today: string): string | null {
 }
 
 /** Why the SMS can't go, or null, and the normalised number to send to. */
-function canText(q: QuoteRow, smsReady: boolean): { to: string | null; reason: string | null } {
+function canText(q: QuoteRow, smsReady: boolean, blocked: ReadonlySet<string>): { to: string | null; reason: string | null } {
   const to = q.phone ? normalizeKePhone(q.phone) : null;
   if (!smsReady) return { to, reason: "SMS isn't set up" };
   if (q.contactId === null || q.name === null || !to) return { to, reason: "No phone number" };
   if (q.consent === "opted_out") return { to, reason: "They opted out" };
+  // Another contact with this number opted out: the person behind it said no.
+  if (blocked.has(to)) return { to, reason: "This number opted out" };
   return { to, reason: null };
 }
 
@@ -96,10 +100,11 @@ async function defaultsFor(access: Access, quoteIds: number[]): Promise<Record<n
   const rows = await loadQuotes(access, quoteIds);
   if (!rows.length) return {};
   const today = nairobiDateISO();
-  const [cfg, business] = await Promise.all([smsConfig(currentOrgId()), orgName()]);
+  const orgId = currentOrgId();
+  const [cfg, business, blocked] = await Promise.all([smsConfig(orgId), orgName(), blockedPhones(orgId)]);
   const out: Record<number, FollowUpDefaults> = {};
   for (const q of rows) {
-    const { to, reason } = canText(q, !!cfg);
+    const { to, reason } = canText(q, !!cfg, blocked);
     out[q.id] = { text: merge(DEFAULT_TEXT, q, business), to, reason: notWaiting(q, today) ?? reason };
   }
   return out;
@@ -165,8 +170,8 @@ export async function sendQuoteFollowUpAction(quoteId: number, text: string): Pr
       if (smsParts(message) > MAX_FOLLOW_UP_PARTS) throw new Error("Keep it to 3 SMS or fewer");
 
       const orgId = currentOrgId();
-      const cfg = await smsConfig(orgId);
-      const { to, reason } = canText(q, !!cfg);
+      const [cfg, blocked] = await Promise.all([smsConfig(orgId), optedOutPhones(orgId)]);
+      const { to, reason } = canText(q, !!cfg, blocked);
       if (reason || !to || !cfg) throw new Error(reason ?? "No phone number");
 
       // Claim the send. One extra day on the query: the cut is made on Nairobi calendar days below.

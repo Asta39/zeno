@@ -149,3 +149,15 @@ test("campaignStatusAfterBatch: nothing sent, only failures and unknowns, is fai
 test("campaignStatusAfterBatch: unknown rows may have been delivered, so they aren't a failure", () => {
   assert.equal(campaignStatusAfterBatch(counts({ unknown: 2 })), "sent");
 });
+
+test("textable: a blocked number from outside the audience still stops the text", () => {
+  // The opted-out contact holding 0711000001 isn't among these rows (another group, archived, a supplier…).
+  const blocked = new Set(["254711000001"]);
+  const r = textable([row(5, "+254 711 000 001", "granted"), row(6, "0711000002", "unknown")], blocked);
+  assert.deepEqual(r.recipients.map((x) => x.contactId), [6]);
+  assert.equal(r.optedOut, 1);
+  assert.equal(r.noPhone, 0);
+  assert.equal(r.duplicatePhone, 0);
+  // Without the set, the same rows are both texted.
+  assert.equal(textable([row(5, "+254 711 000 001", "granted"), row(6, "0711000002", "unknown")]).recipients.length, 2);
+});

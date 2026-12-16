@@ -88,17 +88,21 @@ export interface TextableResult {
 /**
  * Who of these contacts can get a marketing SMS. Only `opted_out` is skipped
  * (`unknown` and `granted` are both texted), along with any contact whose
- * number an opted-out contact holds, then anyone without a valid Kenyan
- * mobile. One text per number: when contacts share a number, the one
+ * number an opted-out contact holds (one in these rows, or in
+ * `blockedPhones`: normalised numbers of opted-out contacts anywhere in the
+ * org), then anyone without a valid Kenyan mobile. One text per number: when contacts share a number, the one
  * with the lowest id gets it and the rest count as `duplicatePhone`.
  * Each contact lands in exactly one of the four buckets.
  */
-export function textable(rows: { id: number; name: string; phone: string | null; consent: string }[]): TextableResult {
+export function textable(
+  rows: { id: number; name: string; phone: string | null; consent: string }[],
+  blockedPhones?: ReadonlySet<string>,
+): TextableResult {
   const out: TextableResult = { recipients: [], optedOut: 0, noPhone: 0, duplicatePhone: 0 };
   const norm = (p: string | null) => (p ? normalizeKePhone(p) : null);
   // A number any opted-out contact holds is never texted, even through
-  // another contact record that shares it.
-  const blocked = new Set<string>();
+  // another contact record that shares it, inside these rows or not.
+  const blocked = new Set<string>(blockedPhones);
   for (const r of rows) {
     const phone = r.consent === "opted_out" ? norm(r.phone) : null;
     if (phone) blocked.add(phone);
