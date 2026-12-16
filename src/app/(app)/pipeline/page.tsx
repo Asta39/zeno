@@ -2,7 +2,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requirePerm } from "@/lib/guard";
 import { getAccess } from "@/lib/access";
-import { assertNotDemoGuest } from "@/lib/demo";
 import { fmtKESCompact } from "@/lib/money";
 import { nairobiDateISO } from "@/lib/timezone";
 import { convertQuoteToInvoice, moveDealStage } from "@/lib/actions";
@@ -77,7 +76,6 @@ export default async function PipelinePage(props: { searchParams: Promise<{ [key
   async function convert(formData: FormData) {
     "use server";
     await requirePerm("invoices");
-    await assertNotDemoGuest("converting quotes");
     const quoteId = Number(formData.get("quoteId"));
     let invoiceId: number;
     try {
@@ -92,7 +90,6 @@ export default async function PipelinePage(props: { searchParams: Promise<{ [key
   async function move(formData: FormData) {
     "use server";
     await requirePerm("pipeline");
-    await assertNotDemoGuest("moving deals");
     await moveDealStage(Number(formData.get("dealId")), String(formData.get("stage")));
     redirect("/pipeline");
   }

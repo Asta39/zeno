@@ -1976,7 +1976,6 @@ export async function moveDealStage(dealId: number, stage: string) {
   const access = await getAccess();
   if (!access?.perms.has("pipeline")) throw new Error("You don't have access to Deals");
   if (!DEAL_STAGES.includes(stage)) throw new Error("Unknown deal stage");
-  await assertNotDemoGuest("moving deals");
   return withOrg(() => _moveDealStage(dealId, stage));
 }
 export async function saveItem(data: Parameters<typeof _saveItem>[0]) {
@@ -2524,7 +2523,6 @@ export async function markQuote(docId: number, status: "accepted" | "declined") 
   return result;
 }
 export async function convertQuoteToInvoice(quoteId: number) {
-  await assertNotDemoGuest("converting quotes");
   const invId = await withOrg(() => _convertQuoteToInvoice(quoteId));
   const [doc] = await db.select({ number: documents.number }).from(documents).where(eq(documents.id, invId)).limit(1);
   await logAudit({ action: "convert_from_quote", module: "invoices", recordId: invId, recordLabel: doc?.number });
