@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isGsm7, smsParts, worstCase, withOptOut, costLine, textable, OPT_OUT_PLACEHOLDER } from "../sms-marketing";
+import { isGsm7, smsParts, worstCase, withOptOut, costLine, textable, OPT_OUT_PLACEHOLDER, campaignStatusAfterBatch } from "../sms-marketing";
 import { signShortOptOut, verifyShortOptOut } from "../unsubscribe-token";
 
 test("smsParts: GSM-7 is 160 in one part, 153 per part after that", () => {
@@ -126,4 +126,26 @@ test("textable: a number an opted-out contact holds is never texted, through any
   const s = textable([row(1, "0711000001", "granted"), row(2, "0711000001", "opted_out"), row(3, "0711000002", "unknown")]);
   assert.deepEqual(s.recipients.map((x) => x.contactId), [3]);
   assert.equal(s.optedOut, 2);
+});
+
+const counts = (c: Partial<Record<"pending" | "sending" | "sent" | "failed" | "unknown", number>>) =>
+  ({ pending: 0, sending: 0, sent: 0, failed: 0, unknown: 0, ...c });
+
+test("campaignStatusAfterBatch: rows still pending or being sent keep it sending", () => {
+  assert.equal(campaignStatusAfterBatch(counts({ pending: 5, sent: 20 })), "sending");
+  assert.equal(campaignStatusAfterBatch(counts({ sending: 3, sent: 20 })), "sending");
+  assert.equal(campaignStatusAfterBatch(counts({ pending: 1, failed: 4 })), "sending");
+});
+
+test("campaignStatusAfterBatch: nothing left with some sent is sent", () => {
+  assert.equal(campaignStatusAfterBatch(counts({ sent: 3, failed: 1 })), "sent");
+});
+
+test("campaignStatusAfterBatch: nothing sent, only failures and unknowns, is failed", () => {
+  assert.equal(campaignStatusAfterBatch(counts({ failed: 2, unknown: 1 })), "failed");
+  assert.equal(campaignStatusAfterBatch(counts({ failed: 2 })), "failed");
+});
+
+test("campaignStatusAfterBatch: unknown rows may have been delivered, so they aren't a failure", () => {
+  assert.equal(campaignStatusAfterBatch(counts({ unknown: 2 })), "sent");
 });

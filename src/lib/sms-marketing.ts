@@ -115,3 +115,22 @@ export function textable(rows: { id: number; name: string; phone: string | null;
   }
   return out;
 }
+
+/** Recipients one `sendSmsBatchAction` call claims and texts. */
+export const SMS_BATCH = 20;
+/** Longest marketing text, in parts, with merge fields at their longest and the opt-out line. */
+export const MAX_SMS_PARTS = 3;
+
+export type SmsRecipientCounts = { pending: number; sending: number; sent: number; failed: number; unknown: number };
+
+/**
+ * A campaign's status from its recipient rows. Still `sending` while any row
+ * is pending or being sent. Then `failed` only when nothing was sent and
+ * something failed; `unknown` rows (a send that stalled mid-call) may have
+ * been delivered, so they don't make it a failure.
+ */
+export function campaignStatusAfterBatch(c: SmsRecipientCounts): "sending" | "sent" | "failed" {
+  if (c.pending > 0 || c.sending > 0) return "sending";
+  if (c.sent === 0 && c.failed > 0) return "failed";
+  return "sent";
+}
