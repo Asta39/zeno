@@ -19,7 +19,10 @@ export default async function NewQuotePage({
   if (templateId) {
     try {
       const data = await fetchInitialData(Number(templateId));
-      initialData = { ...data, id: undefined, isTemplate: undefined }; // clear ID and isTemplate so it saves as a new normal document
+      // Clear ID and isTemplate so it saves as a new normal document. Clear
+      // dueDate too: a template's fixed valid-until date would be stale, so
+      // the editor's default (30 days after the quote date) applies instead.
+      initialData = { ...data, id: undefined, isTemplate: undefined, dueDate: undefined };
     } catch (err) {}
   }
   return (

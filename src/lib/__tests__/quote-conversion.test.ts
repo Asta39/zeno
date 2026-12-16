@@ -141,7 +141,8 @@ test("markQuote declined records when the quote was decided", async () => {
         ],
       });
 
-      await issueDocument(quoteId);
+      const issued = await issueDocument(quoteId);
+      assert.equal(issued.error, undefined);
       await markQuote(quoteId, "declined");
     });
 

@@ -140,7 +140,10 @@ export function DocListClient({
           { label: "Draft", value: stats.draft, key: "draft", dot: "#A1A8B3" },
           { label: "Pending", value: stats.pending, key: "open", dot: "#3B9EFF" },
           { label: "Partial", value: stats.partial, key: "partial", dot: "#F5A623" },
-          { label: "Overdue", value: stats.overdue, key: "overdue", dot: "#FF5A5A" },
+          // Quotes: stats.overdue holds open quotes past their valid-until date.
+          type === "quote"
+            ? { label: "Expired", value: stats.overdue, key: "expired", dot: "#8E8E93" }
+            : { label: "Overdue", value: stats.overdue, key: "overdue", dot: "#FF5A5A" },
           ...(showPaidCard ? [{ label: "Paid", value: stats.paid, key: "paid", dot: "#34C759" }] : []),
         ].map((s) => {
           const abs = Math.abs(s.value);
@@ -191,7 +194,7 @@ export function DocListClient({
           <option value="draft">Draft</option>
           <option value="open">Open</option>
           <option value="partial">Partial</option>
-          <option value="overdue">Overdue</option>
+          {type === "quote" ? <option value="expired">Expired</option> : <option value="overdue">Overdue</option>}
           <option value="paid">Paid</option>
         </select>
         {isPending && <span className="text-sm text-[var(--color-ink-400)]">Loading...</span>}

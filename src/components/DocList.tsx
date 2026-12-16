@@ -37,6 +37,12 @@ export async function DocList({
   searchParams?: { [key: string]: string | string[] | undefined };
 }) {
   const today = todayISO();
+  // A quote's dueDate is its valid-until date, so a quote is never Overdue:
+  // an open quote past that date has Expired instead.
+  const isQuote = type === "quote";
+  const lateSql = isQuote
+    ? sql`${documents.status} = 'open' AND ${documents.dueDate} < ${today}`
+    : sql`${documents.status} IN ('open', 'partial') AND ${documents.dueDate} < ${today}`;
   const access = await getAccessCached();
   if (!access) return null;
   const orgId = access.orgId;
@@ -71,7 +77,8 @@ export async function DocList({
   const statsRaw = await db
     .select({
       status: documents.status,
-      overdue: sql<boolean>`${documents.status} IN ('open', 'partial') AND ${documents.dueDate} < ${today}`,
+      // For quotes this is "expired" (see lateSql); the client labels it.
+      overdue: sql<boolean>`${lateSql}`,
       total: sql<number>`sum(${documents.totalCents})`.mapWith(Number),
       paid: sql<number>`sum(${documents.paidCents})`.mapWith(Number),
       credited: sql<number>`sum(${documents.creditedCents})`.mapWith(Number),
@@ -117,8 +124,8 @@ export async function DocList({
       ? or(ilike(documents.number, `%${q}%`), ilike(contacts.displayName, `%${q}%`))
       : undefined,
     statusFilter !== "all"
-      ? statusFilter === "overdue"
-        ? and(sql`${documents.status} IN ('open', 'partial')`, sql`${documents.dueDate} < ${today}`)
+      ? statusFilter === (isQuote ? "expired" : "overdue")
+        ? lateSql
         : eq(documents.status, statusFilter)
       : undefined
   );
