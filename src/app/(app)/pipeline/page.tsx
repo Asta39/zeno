@@ -175,10 +175,12 @@ export default async function PipelinePage(props: { searchParams: Promise<{ [key
             </div>
             <Amount cents={q.netCents} />
             <Attribution {...q.attribution} />
+            {nudge === null && q.lastFollowUpAt && <div className={meta}>Followed up {ago(q.lastFollowUpAt, today)}</div>}
             {nudge !== null && (
               <FollowUpButton
                 quoteId={q.id}
                 days={nudge}
+                sinceFollowUp={!!q.lastFollowUpAt && q.lastFollowUpAt > day(q.date)}
                 text={f && f.error === undefined ? f.text : ""}
                 to={f && f.error === undefined ? f.to : null}
                 reason={!f ? "Couldn't load the follow-up" : f.error !== undefined ? f.error : f.reason}

@@ -1,9 +1,10 @@
 import "server-only";
-import { db, documents, contacts, documentAssignments, deals, marketingCampaigns, members } from "@/db";
+import { db, documents, contacts, documentAssignments, deals, marketingCampaigns, marketingSends, members } from "@/db";
 import { and, desc, eq, exists, gte, inArray, ne, notInArray, or, sql } from "drizzle-orm";
 import { withOrg, currentOrgId } from "@/lib/org";
 import { getAccess, canViewAllData } from "@/lib/access";
 import { addDays } from "@/lib/kpis";
+import { nairobiDateISO } from "@/lib/timezone";
 import { LEAD_SOURCES, normalizeSource } from "@/lib/marketing";
 import {
   DECIDED_WINDOW_DAYS, LEAD_WINDOW_DAYS,
@@ -148,7 +149,7 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
 
     const quoteIds = quoteRows.map((q) => q.id);
     const leadIds = leadRows.map((l) => l.id);
-    const [invoiceRows, assignmentRows, leadQuoteRows, leadInvoiceRows] = await Promise.all([
+    const [invoiceRows, assignmentRows, leadQuoteRows, leadInvoiceRows, followUpRows] = await Promise.all([
       quoteIds.length
         ? db
             .select({
@@ -184,6 +185,14 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
               )
             )
         : [],
+      // The last follow-up SMS that went through on each quote: the nudge waits six days after it.
+      quoteIds.length
+        ? db
+            .select({ quoteId: marketingSends.quoteId, at: sql<string>`max(${marketingSends.sentAt})` })
+            .from(marketingSends)
+            .where(and(eq(marketingSends.orgId, orgId), eq(marketingSends.status, "sent"), inArray(marketingSends.quoteId, quoteIds)))
+            .groupBy(marketingSends.quoteId)
+        : [],
     ]);
 
     // The most recent invoice made from each quote (rows come newest first).
@@ -192,6 +201,9 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
       if (r.sourceDocId === null || invoiceByQuote.has(r.sourceDocId)) continue;
       invoiceByQuote.set(r.sourceDocId, r);
     }
+    // sent_at is a UTC timestamp; quote dates and "today" are Nairobi days.
+    const followUpByQuote = new Map<number, string>();
+    for (const f of followUpRows) if (f.quoteId !== null && f.at) followUpByQuote.set(f.quoteId, nairobiDateISO(new Date(f.at)));
     const ownersByQuote = new Map<number, number[]>();
     for (const a of assignmentRows) ownersByQuote.set(a.documentId, [...(ownersByQuote.get(a.documentId) ?? []), a.memberId]);
 
@@ -212,6 +224,7 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
         id: r.id, number: r.number, contactId: r.contactId ?? 0, contactName: r.contactName ?? "No customer",
         date: r.date, validUntil: r.validUntil, status: r.status, decidedAt: r.decidedAt, netCents: r.netCents,
         campaignId: r.campaignId, ownerIds: ownersByQuote.get(r.id) ?? [], invoice,
+        lastFollowUpAt: followUpByQuote.get(r.id) ?? null,
       };
       return {
         ...q, invoiceVisible, paidPct,

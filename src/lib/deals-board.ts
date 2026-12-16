@@ -19,6 +19,8 @@ export interface BoardInvoice { id: number; number: string; status: string; date
 export interface BoardQuote {
   id: number; number: string; contactId: number; contactName: string; date: string; validUntil: string | null;
   status: string; decidedAt: string | null; netCents: number; campaignId: number | null; ownerIds: number[]; invoice: BoardInvoice | null;
+  /** Nairobi date of the last follow-up SMS that went through, if any. */
+  lastFollowUpAt?: string | null;
 }
 
 export interface BoardLead {
@@ -108,10 +110,15 @@ export function isNewLead(l: BoardLead, today: string): boolean {
   return withinDays(l.createdAt, today, LEAD_WINDOW_DAYS);
 }
 
-/** Days without a reply for a quote in Quote sent, once it is NUDGE_DAYS old; otherwise null. */
+/**
+ * Days without a reply for a quote in Quote sent, counted from the quote's
+ * date or its last follow-up, whichever is later, once that is NUDGE_DAYS
+ * ago; otherwise null.
+ */
 export function needsNudge(q: BoardQuote, today: string): number | null {
   if (quoteColumn(q, today)?.column !== "sent") return null;
-  const days = daysBetween(q.date, today);
+  const since = q.lastFollowUpAt && day(q.lastFollowUpAt) > day(q.date) ? q.lastFollowUpAt : q.date;
+  const days = daysBetween(since, today);
   return days >= NUDGE_DAYS ? days : null;
 }
 

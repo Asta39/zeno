@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { submitForm } from "@/lib/form-submit";
 import { sendQuoteFollowUpAction } from "@/lib/deal-actions";
 
@@ -15,11 +16,12 @@ function smsParts(text: string) {
 
 /**
  * The "No reply in N days" strip on a Quote-sent card, with an inline SMS
- * follow-up. `reason` (SMS not set up, no phone, opted out) disables it.
+ * follow-up. `sinceFollowUp`: counting from an earlier follow-up, not the quote. `reason` (SMS not set up, no phone, opted out) disables it.
  */
-export function FollowUpButton({ quoteId, days, text, to, reason }: {
-  quoteId: number; days: number; text: string; to: string | null; reason: string | null;
+export function FollowUpButton({ quoteId, days, sinceFollowUp, text, to, reason }: {
+  quoteId: number; days: number; sinceFollowUp: boolean; text: string; to: string | null; reason: string | null;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState(text);
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +35,8 @@ export function FollowUpButton({ quoteId, days, text, to, reason }: {
       if (res.error !== undefined) return setError(res.error);
       setSent(true);
       setOpen(false);
+      // The board reloads: the card shows "Followed up today" and won't nudge for six days.
+      router.refresh();
     });
   });
 
@@ -42,7 +46,7 @@ export function FollowUpButton({ quoteId, days, text, to, reason }: {
   return (
     <div className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-[11px] text-amber-700">
       <div className="flex items-center justify-between gap-2">
-        <span>{sent ? "Follow-up sent" : `No reply in ${days} days`}</span>
+        <span>{sent ? "Follow-up sent" : `No reply in ${days} days${sinceFollowUp ? " since your follow-up" : ""}`}</span>
         {!sent && (
           <button
             type="button"

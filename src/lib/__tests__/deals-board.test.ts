@@ -132,6 +132,13 @@ test("needsNudge: only quotes in Quote sent are nudged", () => {
   assert.equal(needsNudge(q({ date: "2026-11-20", validUntil: "2026-12-10" }), TODAY), null); // expired
 });
 
+test("needsNudge: counts from the last follow-up when it is later than the quote", () => {
+  assert.equal(needsNudge(q({ date: "2026-12-01", lastFollowUpAt: "2026-12-13" }), TODAY), null);
+  assert.equal(needsNudge(q({ date: "2026-12-01", lastFollowUpAt: "2026-12-10" }), TODAY), 6);
+  assert.equal(needsNudge(q({ date: "2026-12-01", lastFollowUpAt: null }), TODAY), 15);
+  assert.equal(needsNudge(q({ date: "2026-12-10", lastFollowUpAt: "2026-12-01" }), TODAY), 6); // older than the quote: ignored
+});
+
 // ── attribution ─────────────────────────────────────────────────────────────
 
 test("attribution: the quote's campaign overrides the contact's; the source is the contact's", () => {
