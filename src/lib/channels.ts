@@ -24,7 +24,7 @@ export interface ChannelRow {
   reach: number;
   engagementRate: number | null;
   followerGrowth: number | null;
-  /** Quotes dated in the period that went beyond a draft, for this source's customers. */
+  /** Live quotes (not draft, void or merged) dated in the period, for this source's customers. */
   quotesSent: number;
   /** Value of their quotes still in "Quote sent" on the period's last day. */
   openQuoteCents: number;

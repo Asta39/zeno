@@ -2,7 +2,7 @@ import { db, accounts, journalEntries, journalLines, documents, contacts, campai
 import { currentOrgId } from "@/lib/org";
 import { and, desc, eq, inArray, isNotNull, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { addDays, daysBetween, monthRanges, type KpiDef, type Range } from "./kpis";
-import { attribution, quoteColumn, type BoardQuote } from "./deals-board";
+import { LIVE_QUOTE, attribution, quoteColumn, type BoardQuote } from "./deals-board";
 import { MARKETING_ACCOUNT_CODE, normalizeSource, type LeadSource } from "./marketing";
 import { engagements, hasMetrics } from "./social";
 
@@ -197,7 +197,8 @@ export async function loadMarketingData(to: string): Promise<MarketingData> {
     // Invoices made from a quote, newest first so the first per quote wins (as on the Deals board).
     db.select({ sourceDocId: documents.sourceDocId, status: documents.status, date: documents.date, netCents: documents.subtotalCents })
       .from(documents)
-      .where(and(eq(documents.orgId, orgId), eq(documents.type, "invoice"), eq(documents.isTemplate, false), isNotNull(documents.sourceDocId)))
+      .where(and(eq(documents.orgId, orgId), eq(documents.type, "invoice"), eq(documents.isTemplate, false), isNotNull(documents.sourceDocId),
+        sql`EXISTS (SELECT 1 FROM documents q WHERE q.id = ${documents.sourceDocId} AND q.org_id = ${orgId} AND q.type = 'quote' AND q.is_template = false)`))
       .orderBy(desc(documents.id)),
   ]);
 
@@ -520,7 +521,7 @@ export function segmentCustomers(data: MarketingData, asOf: string): SegmentMemb
 // ── Quotes ──────────────────────────────────────────────────────────────────
 
 export interface QuoteFigures {
-  /** Quotes dated in the range that went beyond a draft. */
+  /** Live quotes dated in the range: not drafts, and not void or merged into another quote. */
   quotesSent: number;
   /** The Deals board's "Quote sent" column as of the range's last day. */
   openQuoteCents: number;
@@ -542,7 +543,8 @@ function asBoardQuote(q: MkQuote): BoardQuote {
 
 /** What one quote adds to a channel's or campaign's quote figures. */
 function quoteFigures(q: MkQuote, range: Range): QuoteFigures {
-  const sent = q.status !== "draft" && inRange(q.date, range);
+  // A merged quote lives on as the combined quote, so only that one counts.
+  const sent = LIVE_QUOTE.has(q.status) && inRange(q.date, range);
   const open = q.date <= range.to && quoteColumn(asBoardQuote(q), range.to)?.column === "sent";
   const won = q.invoice !== null && ISSUED_INVOICE.has(q.invoice.status) && inRange(q.invoice.date, range);
   return { quotesSent: sent ? 1 : 0, openQuoteCents: open ? q.netCents : 0, wonFromQuotesCents: won ? q.invoice!.netCents : 0 };

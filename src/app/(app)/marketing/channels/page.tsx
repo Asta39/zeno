@@ -104,7 +104,7 @@ export default async function ChannelsPage(props: { searchParams: Promise<{ days
         </div>
       )}
       <div className="text-[11.5px] text-[var(--color-ink-400)] mb-7 space-y-1">
-        <p>A customer's channel is their “How did they hear about us?” answer. Sales are all their invoices in the period, net of VAT. Quotes sent are their quotes dated in the period, drafts left out.{money && " Open quotes are those still waiting for an answer today, and won from quotes is invoices made from quotes in the period, both net of VAT. Spend is bills and expenses tagged to a campaign, counted under the campaign's main channel."}</p>
+        <p>A customer's channel is their “How did they hear about us?” answer. Sales are all their invoices in the period, net of VAT. Quotes sent are their quotes dated in the period, leaving out drafts, voided quotes and quotes merged into another.{money && " Open quotes are those still waiting for an answer today, and won from quotes is invoices made from quotes in the period, both net of VAT. Spend is bills and expenses tagged to a campaign, counted under the campaign's main channel."}</p>
         {unrecorded && unrecorded.leads > 0 && <p>{unrecorded.leads} new {unrecorded.leads === 1 ? "lead has" : "leads have"} no source. Lead forms and tracked links fill it in for you.</p>}
       </div>
 

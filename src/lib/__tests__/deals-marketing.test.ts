@@ -101,3 +101,16 @@ test("quoteResults leaves out drafts, quotes after the range and invoices that w
   assert.equal(r.openQuoteCents, 0);
   assert.equal(r.wonFromQuotesCents, 0);
 });
+
+test("merged and void quotes don't count as quotes sent", () => {
+  // Two quotes merged into one combined open quote count once; a voided quote not at all.
+  const qs = [
+    quote(1, { status: "merged" }),
+    quote(1, { status: "merged" }),
+    quote(1, { netCents: 20_000 }),
+    quote(1, { status: "void" }),
+  ];
+  const r = quoteResults(qs, RANGE);
+  assert.equal(r.quotesSent, 1);
+  assert.equal(r.openQuoteCents, 20_000);
+});
