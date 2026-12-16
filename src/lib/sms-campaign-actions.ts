@@ -194,24 +194,40 @@ export async function smsAudienceCountAction(type: SmsAudienceType, key: string 
 }
 
 /**
- * Text the draft to the signed-in person's own phone. Members have no phone
- * of their own in Zeno, so this uses the phone on their sign-in account.
- * The opt-out link is a same-length sample that opts nobody out.
+ * The number the composer prefills for "Send a test": the phone on the
+ * signed-in person's sign-in account, if it's a Kenyan mobile. Members have
+ * no phone of their own in Zeno, so this is often null.
  */
-export async function sendTestSmsAction(input: SmsCampaignInput): Promise<Result<{ to: string }>> {
+export async function smsTestDefaultsAction(): Promise<Result<{ phone: string | null }>> {
+  try {
+    return await withOrg(async () => {
+      await access();
+      const user = await getUser();
+      return { phone: user?.phone ? normalizeKePhone(user.phone) : null };
+    });
+  } catch (e) {
+    return fail(e, "Could not load your phone number");
+  }
+}
+
+/**
+ * Text the draft to a number the person types. No send limit: a test costs
+ * the org's own SMS credit and needs the campaigns permission. The opt-out
+ * link is a same-length sample that opts nobody out.
+ */
+export async function sendTestSmsAction(input: SmsCampaignInput, to: string): Promise<Result<{ to: string }>> {
   try {
     return await withOrg(async () => {
       const a = await guard("send a test SMS");
+      const phone = normalizeKePhone(to ?? "");
+      if (!phone) throw new Error("Enter a Kenyan mobile number like 0712 345 678");
       const cfg = await getOrgSmsConfig(currentOrgId());
       if (!cfg) throw new Error(NOT_SET_UP);
       const { values, promoCode, business } = await validate(input);
-      const user = await getUser();
-      const to = user?.phone ? normalizeKePhone(user.phone) : null;
-      if (!to) throw new Error("Add your phone number to your profile first");
       const text = withOptOut(applyMerge(values.message, { name: a.memberName || "Test", business, promoCode }), sampleLink(await optOutHost()));
-      const res = await sendSms(cfg, to, text);
+      const res = await sendSms(cfg, phone, text);
       if (!res.ok) throw new Error(`The test didn't send: ${res.error ?? "unknown error"}`);
-      return { to };
+      return { to: phone };
     });
   } catch (e) {
     return fail(e, "Could not send the test");
