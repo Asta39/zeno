@@ -15,8 +15,15 @@ import {
 export const NO_SOURCE = "none";
 
 export interface BoardData {
-  leads: (BoardLead & Attribution)[];
-  quotes: (BoardQuote & { attribution: Attribution; tag: Tag; column: Exclude<Column, "leads"> })[];
+  /** `draft`: the lead's draft quote to finish, only one the viewer can see. */
+  leads: (BoardLead & Attribution & { draft: { id: number; number: string } | null })[];
+  /** `invoiceVisible` is false when Data Segregation hides the quote's invoice
+   *  from the viewer: the card keeps its column but `invoice` then carries
+   *  the quote's own amount and no number. `paidPct` counts payments and
+   *  credits, capped at 100. */
+  quotes: (BoardQuote & {
+    attribution: Attribution; tag: Tag; column: Exclude<Column, "leads">; invoiceVisible: boolean; paidPct: number | null;
+  })[];
   headline: ReturnType<typeof headline>;
   handDeals: { id: number; title: string; contactName: string | null; stage: string; amountCents: number }[];
   options: { sources: string[]; campaigns: { id: number; name: string }[]; owners: { id: number; name: string }[] };
@@ -45,6 +52,11 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
     const leadCutoff = addDays(today, -(LEAD_WINDOW_DAYS + 1));
     const monthStart = `${today.slice(0, 7)}-01`;
     const decidedOn = sql`coalesce(${documents.decidedAt}, ${documents.date})`;
+    // Whether the viewer may open a document: always, unless Data Segregation
+    // limits them to documents assigned to them (as the document lists do).
+    const visibleToMe = viewAll
+      ? sql<boolean>`true`
+      : sql<boolean>`EXISTS (SELECT 1 FROM document_assignments da WHERE da.doc_id = ${documents.id} AND da.member_id = ${me})`;
 
     const [quoteRows, leadRows, handRows, campaignRows, memberRows] = await Promise.all([
       // 1. Quotes that can sit on the board or count in the headline: every
@@ -130,7 +142,7 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
             .select({
               id: documents.id, number: documents.number, status: documents.status, date: documents.date,
               netCents: documents.subtotalCents, totalCents: documents.totalCents, paidCents: documents.paidCents,
-              sourceDocId: documents.sourceDocId,
+              creditedCents: documents.creditedCents, sourceDocId: documents.sourceDocId, visible: visibleToMe,
             })
             .from(documents)
             .where(and(eq(documents.orgId, orgId), eq(documents.type, "invoice"), eq(documents.isTemplate, false), inArray(documents.sourceDocId, quoteIds)))
@@ -144,7 +156,7 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
         : [],
       leadIds.length
         ? db
-            .select({ id: documents.id, number: documents.number, status: documents.status, contactId: documents.contactId })
+            .select({ id: documents.id, number: documents.number, status: documents.status, contactId: documents.contactId, visible: visibleToMe })
             .from(documents)
             .where(and(eq(documents.orgId, orgId), eq(documents.type, "quote"), eq(documents.isTemplate, false), inArray(documents.contactId, leadIds)))
             .orderBy(desc(documents.id))
@@ -163,30 +175,46 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
     ]);
 
     // The most recent invoice made from each quote (rows come newest first).
-    const invoiceByQuote = new Map<number, BoardInvoice>();
+    const invoiceByQuote = new Map<number, (typeof invoiceRows)[number]>();
     for (const r of invoiceRows) {
       if (r.sourceDocId === null || invoiceByQuote.has(r.sourceDocId)) continue;
-      invoiceByQuote.set(r.sourceDocId, {
-        id: r.id, number: r.number, status: r.status, date: r.date,
-        netCents: r.netCents, totalCents: r.totalCents, paidCents: r.paidCents,
-      });
+      invoiceByQuote.set(r.sourceDocId, r);
     }
     const ownersByQuote = new Map<number, number[]>();
     for (const a of assignmentRows) ownersByQuote.set(a.documentId, [...(ownersByQuote.get(a.documentId) ?? []), a.memberId]);
 
     const allQuotes = quoteRows.map((r) => {
+      const inv = invoiceByQuote.get(r.id);
+      const invoiceVisible = !!inv && Boolean(inv.visible);
+      // A hidden invoice still decides the column (its status and date), but
+      // its number and amounts stay private: the card and totals use the quote's.
+      const invoice: BoardInvoice | null = !inv
+        ? null
+        : invoiceVisible
+          ? { id: inv.id, number: inv.number, status: inv.status, date: inv.date, netCents: inv.netCents, totalCents: inv.totalCents, paidCents: inv.paidCents }
+          : { id: inv.id, number: "", status: inv.status, date: inv.date, netCents: r.netCents, totalCents: 0, paidCents: 0 };
+      const paidPct = inv && invoiceVisible && inv.totalCents > 0
+        ? Math.min(100, Math.round(((inv.paidCents + inv.creditedCents) / inv.totalCents) * 100))
+        : null;
       const q: BoardQuote = {
         id: r.id, number: r.number, contactId: r.contactId ?? 0, contactName: r.contactName ?? "No customer",
         date: r.date, validUntil: r.validUntil, status: r.status, decidedAt: r.decidedAt, netCents: r.netCents,
-        campaignId: r.campaignId, ownerIds: ownersByQuote.get(r.id) ?? [], invoice: invoiceByQuote.get(r.id) ?? null,
+        campaignId: r.campaignId, ownerIds: ownersByQuote.get(r.id) ?? [], invoice,
       };
-      return { ...q, attribution: attribution(q, { source: normalizeSource(r.contactSource), campaignId: r.contactCampaignId }) };
+      return {
+        ...q, invoiceVisible, paidPct,
+        attribution: attribution(q, { source: normalizeSource(r.contactSource), campaignId: r.contactCampaignId }),
+      };
     });
 
+    // Every quote counts toward whether a contact is still a new lead, but
+    // only a draft the viewer can see is offered as "Finish and send".
     const quotesByContact = new Map<number, BoardLead["quotes"]>();
+    const draftByContact = new Map<number, { id: number; number: string }>();
     for (const r of leadQuoteRows) {
       if (r.contactId === null) continue;
       quotesByContact.set(r.contactId, [...(quotesByContact.get(r.contactId) ?? []), { id: r.id, number: r.number, status: r.status }]);
+      if (r.status === "draft" && r.visible && !draftByContact.has(r.contactId)) draftByContact.set(r.contactId, { id: r.id, number: r.number });
     }
     const invoiced = new Set(leadInvoiceRows.map((r) => r.contactId));
     const allLeads = leadRows
@@ -194,7 +222,8 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
         contactId: r.id, name: r.name, createdAt: r.createdAt, ownerId: r.ownerId, source: normalizeSource(r.source),
         campaignId: r.campaignId, hasInvoice: invoiced.has(r.id), quotes: quotesByContact.get(r.id) ?? [],
       }))
-      .filter((l) => isNewLead(l, today));
+      .filter((l) => isNewLead(l, today))
+      .map((l) => ({ ...l, draft: draftByContact.get(l.contactId) ?? null }));
 
     // Filter options come from what's on the board before filtering, so a
     // choice never empties its own list.

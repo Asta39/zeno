@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requirePerm } from "@/lib/guard";
 import { getAccess } from "@/lib/access";
+import { assertNotDemoGuest } from "@/lib/demo";
 import { fmtKESCompact } from "@/lib/money";
 import { nairobiDateISO } from "@/lib/timezone";
 import { convertQuoteToInvoice, moveDealStage } from "@/lib/actions";
@@ -42,6 +43,9 @@ const ago = (d: string, today: string) => {
 const shortDate = (d: string) =>
   new Date(`${day(d)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
+/** Compact KES for the headline tiles, with a plain "KSh 0" for nothing. */
+const tileKES = (cents: number) => (cents === 0 ? "KSh 0" : fmtKESCompact(cents));
+
 const num = (s: string | string[] | undefined) => {
   const n = Number(typeof s === "string" ? s : "");
   return Number.isInteger(n) && n > 0 ? n : undefined;
@@ -73,6 +77,7 @@ export default async function PipelinePage(props: { searchParams: Promise<{ [key
   async function convert(formData: FormData) {
     "use server";
     await requirePerm("invoices");
+    await assertNotDemoGuest("converting quotes");
     const quoteId = Number(formData.get("quoteId"));
     let invoiceId: number;
     try {
@@ -87,6 +92,7 @@ export default async function PipelinePage(props: { searchParams: Promise<{ [key
   async function move(formData: FormData) {
     "use server";
     await requirePerm("pipeline");
+    await assertNotDemoGuest("moving deals");
     await moveDealStage(Number(formData.get("dealId")), String(formData.get("stage")));
     redirect("/pipeline");
   }
@@ -126,7 +132,7 @@ export default async function PipelinePage(props: { searchParams: Promise<{ [key
       figure: leads.length ? String(leads.length) : "",
       empty: "New customers from forms, links and manual adds show here.",
       body: leads.map((l) => {
-        const draft = l.quotes.find((q) => q.status === "draft");
+        const draft = l.draft;
         return (
           <div key={l.contactId} className={card}>
             <Link href={`/contacts/${l.contactId}`} className="font-medium leading-tight hover:text-[var(--color-accent-600)]">{l.name}</Link>
@@ -185,12 +191,12 @@ export default async function PipelinePage(props: { searchParams: Promise<{ [key
         <div key={q.id} className={card}>
           <Link href={`/sales/quotes/${q.id}`} className="font-medium leading-tight hover:text-[var(--color-accent-600)]">{q.contactName}</Link>
           <div className={meta}>
-            {q.number} · {q.tag === "invoice_drafted" ? `${TAG_LABEL.invoice_drafted} ${q.invoice!.number}` : q.decidedAt ? `accepted ${ago(q.decidedAt, today)}` : `quoted ${ago(q.date, today)}`}
+            {q.number} · {q.tag === "invoice_drafted" ? `${TAG_LABEL.invoice_drafted}${q.invoiceVisible ? ` ${q.invoice!.number}` : ""}` : q.decidedAt ? `accepted ${ago(q.decidedAt, today)}` : `quoted ${ago(q.date, today)}`}
           </div>
           <Amount cents={q.netCents} />
           <Attribution {...q.attribution} />
           {q.tag === "invoice_drafted" ? (
-            canInvoice && <Link href={`/sales/invoices/${q.invoice!.id}`} className={action}>Issue invoice →</Link>
+            canInvoice && q.invoiceVisible && <Link href={`/sales/invoices/${q.invoice!.id}`} className={action}>Issue invoice →</Link>
           ) : (
             canInvoice && (
               <form action={convert}>
@@ -209,12 +215,17 @@ export default async function PipelinePage(props: { searchParams: Promise<{ [key
       figure: won.length ? (showAmounts ? fmtKESCompact(sum(won, (q) => q.invoice!.netCents)) : String(won.length)) : "",
       empty: "Quotes turned into issued invoices this month show here.",
       body: won.map((q) => {
+        // A hidden invoice (Data Segregation) shows as the quote, with the quote's amount.
         const inv = q.invoice!;
-        const paid = inv.totalCents > 0 ? Math.min(100, Math.round((inv.paidCents / inv.totalCents) * 100)) : 0;
         return (
           <div key={q.id} className={card}>
-            <Link href={`/sales/invoices/${inv.id}`} className="font-medium leading-tight hover:text-[var(--color-accent-600)]">{q.contactName}</Link>
-            <div className={meta}>{inv.number} · {paid}% paid</div>
+            <Link
+              href={q.invoiceVisible ? `/sales/invoices/${inv.id}` : `/sales/quotes/${q.id}`}
+              className="font-medium leading-tight hover:text-[var(--color-accent-600)]"
+            >
+              {q.contactName}
+            </Link>
+            <div className={meta}>{q.invoiceVisible ? `${inv.number} · ${q.paidPct ?? 0}% paid` : `${q.number} · invoiced`}</div>
             <Amount cents={inv.netCents} />
             <Attribution {...q.attribution} />
           </div>
@@ -252,8 +263,8 @@ export default async function PipelinePage(props: { searchParams: Promise<{ [key
 
       {showAmounts && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-          <Tile label={`Open quotes (${h.openCount})`} value={fmtKESCompact(h.openCents)} />
-          <Tile label="Won this month" value={fmtKESCompact(h.wonThisMonthCents)} />
+          <Tile label={`Open quotes (${h.openCount})`} value={tileKES(h.openCents)} />
+          <Tile label="Won this month" value={tileKES(h.wonThisMonthCents)} />
           <Tile label="Quotes won, last 90 days" value={h.winRate === null ? "—" : `${Math.round(h.winRate * 100)}%`} />
           <Tile
             label="Quote to yes, typical"
