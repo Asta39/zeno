@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  quoteColumn, isNewLead, needsNudge, attribution, headline, defaultValidUntil,
+  quoteColumn, isNewLead, FOLLOWED_UP_STATUSES, needsNudge, attribution, headline, defaultValidUntil,
   NUDGE_DAYS, LEAD_WINDOW_DAYS, LOST_WINDOW_DAYS, DECIDED_WINDOW_DAYS, DEFAULT_VALID_DAYS,
   type BoardQuote, type BoardInvoice, type BoardLead,
 } from "../deals-board";
@@ -225,4 +225,8 @@ test("headline: a foreign-currency quote sums exactly the KES netCents given", (
 test("defaultValidUntil is 30 days after the quote date", () => {
   assert.equal(defaultValidUntil("2026-12-16"), "2027-01-15");
   assert.equal(defaultValidUntil("2026-02-01"), "2026-03-03");
+});
+
+test("FOLLOWED_UP_STATUSES: a sent, in-flight or unanswered (timed-out) text all count as a follow-up", () => {
+  assert.deepEqual([...FOLLOWED_UP_STATUSES].sort(), ["sending", "sent", "unknown"]);
 });

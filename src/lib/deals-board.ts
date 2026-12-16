@@ -8,6 +8,13 @@ export const NUDGE_DAYS = 6,
   DECIDED_WINDOW_DAYS = 90,
   DEFAULT_VALID_DAYS = 30;
 
+/**
+ * marketing_sends statuses that count as "already followed up" about a quote:
+ * sent, still going out, or `unknown` (the provider never answered, so the
+ * text may have been delivered). Only a plain `failed` lets it be sent again.
+ */
+export const FOLLOWED_UP_STATUSES = ["sent", "sending", "unknown"] as const;
+
 export type Column = "leads" | "sent" | "accepted" | "won" | "lost";
 
 export const COLUMN_LABEL: Record<Column, string> = {

@@ -48,7 +48,7 @@ export default async function SequencePage(props: { params: Promise<{ id: string
           <Tile label="In it now" value={String(inNow)} />
           {steps.map((x, i) => (
             <Tile key={x.id} label={`Message ${i + 1} · Day ${x.delayDays} ${x.channel === "sms" ? "SMS" : "email"}`} value={n(x.id, "sent").toLocaleString("en-KE")}
-              sub={(n(x.id, "failed") || n(x.id, "skipped")) ? <span className="text-[12px] text-[var(--color-ink-500)]">{[n(x.id, "failed") && `${n(x.id, "failed")} failed`, n(x.id, "skipped") && `${n(x.id, "skipped")} skipped`].filter(Boolean).join(", ")}</span> : <span className="text-[12px] text-[var(--color-ink-500)]">sent</span>} />
+              sub={(n(x.id, "failed") || n(x.id, "unknown") || n(x.id, "skipped")) ? <span className="text-[12px] text-[var(--color-ink-500)]">{[n(x.id, "failed") && `${n(x.id, "failed")} failed`, n(x.id, "unknown") && `${n(x.id, "unknown")} no answer`, n(x.id, "skipped") && `${n(x.id, "skipped")} skipped`].filter(Boolean).join(", ")}</span> : <span className="text-[12px] text-[var(--color-ink-500)]">sent</span>} />
           ))}
         </div>
       )}

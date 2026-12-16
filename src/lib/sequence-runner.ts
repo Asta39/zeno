@@ -20,22 +20,23 @@
 import { db, org, contacts, documents, marketingSequences, sequenceSteps, sequenceEnrollments, marketingSends, promoCodes } from "@/db";
 import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { isDemoOrg } from "@/lib/demo";
-import { getOrgSmsConfig, sendSms, normalizeKePhone } from "@/lib/sms";
+import { getOrgSmsConfig, sendSms, normalizeKePhone, type SmsResult } from "@/lib/sms";
 import { optedOutPhones } from "@/lib/sms-audience";
 import { applyMerge } from "@/lib/email-marketing";
 import { sendMarketingEmails, senderFor, type OutgoingEmail } from "@/lib/marketing-mailer";
 import { whoJoins, dueDate, shouldLeave, canReceive, quoteJoins, quoteStillOpen, quoteSchedule, followedUpRecently, withQuoteNumber, type ContactFacts, type QuoteFacts } from "@/lib/sequences";
-import { NUDGE_DAYS } from "@/lib/deals-board";
+import { NUDGE_DAYS, FOLLOWED_UP_STATUSES } from "@/lib/deals-board";
+import { sendStatus } from "@/lib/sms-marketing";
 import { nairobiDateISO } from "@/lib/timezone";
 import { nowISO } from "@/lib/money";
 
 /** Most messages one org sends in one run (keeps the job inside its time limit). */
 const PER_ORG_LIMIT = 1500;
 
-export interface RunSummary { orgs: number; enrolled: number; sent: number; skipped: number; failed: number; stopped: number; errors: string[] }
+export interface RunSummary { orgs: number; enrolled: number; sent: number; skipped: number; failed: number; unknown: number; stopped: number; errors: string[] }
 
 export async function runSequencesAllOrgs(today: string): Promise<RunSummary> {
-  const summary: RunSummary = { orgs: 0, enrolled: 0, sent: 0, skipped: 0, failed: 0, stopped: 0, errors: [] };
+  const summary: RunSummary = { orgs: 0, enrolled: 0, sent: 0, skipped: 0, failed: 0, unknown: 0, stopped: 0, errors: [] };
   const active = await db.select().from(marketingSequences).where(eq(marketingSequences.active, true));
   const byOrg = new Map<number, typeof active>();
   for (const s of active) byOrg.set(s.orgId, [...(byOrg.get(s.orgId) ?? []), s]);
@@ -44,7 +45,7 @@ export async function runSequencesAllOrgs(today: string): Promise<RunSummary> {
     try {
       const r = await runOrg(orgId, seqs, today);
       summary.orgs++;
-      summary.enrolled += r.enrolled; summary.sent += r.sent; summary.skipped += r.skipped; summary.failed += r.failed; summary.stopped += r.stopped;
+      summary.enrolled += r.enrolled; summary.sent += r.sent; summary.skipped += r.skipped; summary.failed += r.failed; summary.unknown += r.unknown; summary.stopped += r.stopped;
     } catch (e) {
       summary.errors.push(`org ${orgId}: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -58,7 +59,7 @@ type SendRow = typeof marketingSends.$inferInsert;
 
 /**
  * Claim a send about a quote, under the lock the manual follow-up uses. A
- * sent/sending row about this quote from anywhere but this sequence's own
+ * sent/sending/unknown row about this quote from anywhere but this sequence's own
  * steps in the last NUDGE_DAYS (Nairobi days) records this step as skipped and
  * returns null; otherwise a `sending` row is committed and its id returned.
  */
@@ -69,7 +70,7 @@ async function claimQuoteSend(row: Omit<SendRow, "status"> & { quoteId: number }
     const [last] = await tx.select({ sentAt: marketingSends.sentAt }).from(marketingSends)
       .where(and(
         eq(marketingSends.orgId, row.orgId), eq(marketingSends.quoteId, row.quoteId),
-        inArray(marketingSends.status, ["sent", "sending"]), gte(marketingSends.sentAt, since),
+        inArray(marketingSends.status, [...FOLLOWED_UP_STATUSES]), gte(marketingSends.sentAt, since),
         or(isNull(marketingSends.sequenceStepId), notInArray(marketingSends.sequenceStepId, ownStepIds)),
       ))
       .orderBy(desc(marketingSends.sentAt)).limit(1);
@@ -87,7 +88,7 @@ const quoteFacts = {
 };
 
 async function runOrg(orgId: number, seqs: Seq[], today: string) {
-  const out = { enrolled: 0, sent: 0, skipped: 0, failed: 0, stopped: 0 };
+  const out = { enrolled: 0, sent: 0, skipped: 0, failed: 0, unknown: 0, stopped: 0 };
   const [o] = await db.select().from(org).where(eq(org.id, orgId));
   if (!o) return out;
 
@@ -222,11 +223,13 @@ async function runOrg(orgId: number, seqs: Seq[], today: string) {
         if (sendId === null) { out.skipped++; continue; }
       }
       const text = applyMerge(fill(step.body), { name: p.name, business: o.name, promoCode: promoOf(s) });
-      const r = await sendSms(sms, ok.to, text).catch((err) => ({ ok: false, error: String(err), providerRef: undefined }));
-      const result = { status: r.ok ? "sent" : "failed", providerId: r.providerRef ?? null, error: r.ok ? null : (r.error ?? "failed").slice(0, 300) };
+      const r = await sendSms(sms, ok.to, text).catch((err): SmsResult => ({ ok: false, error: String(err) }));
+      // No answer from the provider: `unknown`, which blocks any resend like `sent` does.
+      const status = sendStatus(r);
+      const result = { status, providerId: r.providerRef ?? null, error: r.ok ? null : (r.error ?? "failed").slice(0, 300) };
       if (sendId !== null) await db.update(marketingSends).set(result).where(eq(marketingSends.id, sendId));
       else records.push({ ...base, toAddress: ok.to, ...result });
-      if (r.ok) out.sent++; else out.failed++;
+      if (status === "sent") out.sent++; else if (status === "unknown") out.unknown++; else out.failed++;
     }
   }
 

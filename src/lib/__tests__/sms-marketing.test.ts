@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isGsm7, smsParts, worstCase, withOptOut, costLine, textable, OPT_OUT_PLACEHOLDER, campaignStatusAfterBatch, renderForRecipient } from "../sms-marketing";
+import { isGsm7, smsParts, worstCase, withOptOut, costLine, textable, OPT_OUT_PLACEHOLDER, campaignStatusAfterBatch, renderForRecipient, sendStatus } from "../sms-marketing";
 import { signShortOptOut, verifyShortOptOut } from "../unsubscribe-token";
 
 test("smsParts: GSM-7 is 160 in one part, 153 per part after that", () => {
@@ -205,4 +205,10 @@ test("renderForRecipient: a long company name that pushes past 3 parts falls bac
 
 test("renderForRecipient: still over 3 parts even with 'there' is an error, not a send", () => {
   assert.deepEqual(rv("Jane", "Hi {first_name} " + "x".repeat(500)), { error: "Message too long for this contact" });
+});
+
+test("sendStatus: a timed-out send is 'unknown' (it may have been delivered), never 'failed'", () => {
+  assert.equal(sendStatus({ ok: true, providerRef: "m1" }), "sent");
+  assert.equal(sendStatus({ ok: false, error: "Advanta error (500)" }), "failed");
+  assert.equal(sendStatus({ ok: false, error: "The operation was aborted due to timeout", uncertain: true }), "unknown");
 });

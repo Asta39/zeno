@@ -88,7 +88,9 @@ export interface MarketingData {
   posts: MkPost[];
   /** Follower counts per social account. */
   followers: { accountId: number; platform: string; date: string; followers: number }[];
-  /** Marketing emails and follow-up messages (not skipped ones). Sequence
+  /** Marketing emails and follow-up messages that got an answer from the
+   *  provider (not skipped ones, nor `unknown` texts the SMS provider never
+   *  answered: they may or may not have arrived, so they count as neither). Sequence
    *  steps and quote follow-ups are "followup"; SMS-campaign sends are left
    *  out, as `sms` counts them. */
   sends: { date: string; channel: string; kind: "campaign" | "followup"; ok: boolean }[];

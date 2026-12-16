@@ -124,7 +124,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       success: true,
-      followUps: followUps && { enrolled: followUps.enrolled, sent: followUps.sent, skipped: followUps.skipped, failed: followUps.failed, stopped: followUps.stopped, errors: followUps.errors.length },
+      followUps: followUps && { enrolled: followUps.enrolled, sent: followUps.sent, skipped: followUps.skipped, failed: followUps.failed, unknown: followUps.unknown, stopped: followUps.stopped, errors: followUps.errors.length },
       loanInterestPosted: loanInterest.posted,
       loanInterestFailed: loanInterest.failed.length,
       purgedOtps: otps.length,

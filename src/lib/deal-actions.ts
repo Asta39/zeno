@@ -10,9 +10,9 @@ import { logAudit } from "@/lib/audit";
 import { nowISO } from "@/lib/money";
 import { nairobiDateISO } from "@/lib/timezone";
 import { applyMerge } from "@/lib/email-marketing";
-import { getOrgSmsConfig, sendSms, normalizeKePhone } from "@/lib/sms";
-import { NUDGE_DAYS, quoteColumn } from "@/lib/deals-board";
-import { smsParts } from "@/lib/sms-marketing";
+import { getOrgSmsConfig, sendSms, normalizeKePhone, type SmsResult } from "@/lib/sms";
+import { NUDGE_DAYS, FOLLOWED_UP_STATUSES, quoteColumn } from "@/lib/deals-board";
+import { smsParts, sendStatus } from "@/lib/sms-marketing";
 import { optedOutPhones } from "@/lib/sms-audience";
 
 type Result<T = object> = ({ error?: undefined } & T) | { error: string };
@@ -149,10 +149,12 @@ const daysFrom = (from: string, to: string) => Math.round((Date.parse(`${to}T00:
  * quote, so it carries no opt-out link, but anyone who opted out is skipped.
  *
  * At most once per NUDGE_DAYS per quote, even from two tabs: under an advisory
- * lock on the quote, a recent `sent` or `sending` row refuses the send;
- * otherwise a `sending` row is claimed and committed before the provider is
- * called, then marked sent or failed. A row stuck in `sending` (crash mid-send)
- * keeps blocking for the window: at most once beats twice.
+ * lock on the quote, a recent `sent`, `sending` or `unknown` row refuses the
+ * send; otherwise a `sending` row is claimed and committed before the provider
+ * is called, then marked sent, failed, or unknown when the provider never
+ * answered (the text may have been delivered). A row stuck in `sending`
+ * (crash mid-send) or `unknown` keeps blocking for the window: at most once
+ * beats twice.
  */
 export async function sendQuoteFollowUpAction(quoteId: number, text: string): Promise<Result<{ ok: true }>> {
   try {
@@ -184,7 +186,7 @@ export async function sendQuoteFollowUpAction(quoteId: number, text: string): Pr
           .where(
             and(
               eq(marketingSends.orgId, orgId), eq(marketingSends.quoteId, q.id),
-              inArray(marketingSends.status, ["sent", "sending"]), gte(marketingSends.sentAt, since)
+              inArray(marketingSends.status, [...FOLLOWED_UP_STATUSES]), gte(marketingSends.sentAt, since)
             )
           )
           .orderBy(desc(marketingSends.sentAt))
@@ -201,18 +203,20 @@ export async function sendQuoteFollowUpAction(quoteId: number, text: string): Pr
         return row.id;
       });
 
-      const r = await sendSms(cfg, to, message).catch((err) => ({ ok: false, error: String(err), providerRef: undefined }));
+      const r = await sendSms(cfg, to, message).catch((err): SmsResult => ({ ok: false, error: String(err) }));
+      const status = sendStatus(r);
       const error = r.ok ? null : (r.error ?? "failed").slice(0, 300);
       await db
         .update(marketingSends)
-        .set({ status: r.ok ? "sent" : "failed", providerId: r.providerRef ?? null, error })
+        .set({ status, providerId: r.providerRef ?? null, error })
         .where(eq(marketingSends.id, sendId));
       await logAudit({
         action: "send", module: "quotes", recordId: q.id,
         recordLabel: `Follow-up SMS for quote ${q.number}`,
-        detail: r.ok ? `To ${to}` : `To ${to}, failed: ${error}`,
+        detail: status === "sent" ? `To ${to}` : status === "unknown" ? `To ${to}, no answer from the provider: ${error}` : `To ${to}, failed: ${error}`,
       });
-      if (!r.ok) throw new Error(`The SMS didn't go through: ${error}`);
+      if (status === "unknown") throw new Error("No answer from the SMS provider. The text may have been delivered, so it won't be resent.");
+      if (status === "failed") throw new Error(`The SMS didn't go through: ${error}`);
       return { ok: true as const };
     }, { requireWrite: true });
   } catch (e) {

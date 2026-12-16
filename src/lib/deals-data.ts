@@ -7,7 +7,7 @@ import { addDays } from "@/lib/kpis";
 import { nairobiDateISO } from "@/lib/timezone";
 import { LEAD_SOURCES, normalizeSource } from "@/lib/marketing";
 import {
-  DECIDED_WINDOW_DAYS, LEAD_WINDOW_DAYS,
+  DECIDED_WINDOW_DAYS, FOLLOWED_UP_STATUSES, LEAD_WINDOW_DAYS,
   attribution, headline, isNewLead, quoteColumn,
   type Attribution, type BoardFilters, type BoardInvoice, type BoardLead, type BoardQuote, type Column, type Tag,
 } from "@/lib/deals-board";
@@ -185,13 +185,14 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
               )
             )
         : [],
-      // The last follow-up SMS on each quote, sent or still going out (so a
-      // card doesn't nudge again mid-send): the nudge waits six days after it.
+      // The last follow-up SMS on each quote, sent, still going out (so a
+      // card doesn't nudge again mid-send) or unanswered by the provider (it
+      // may have been delivered): the nudge waits six days after it.
       quoteIds.length
         ? db
             .select({ quoteId: marketingSends.quoteId, at: sql<string>`max(${marketingSends.sentAt})` })
             .from(marketingSends)
-            .where(and(eq(marketingSends.orgId, orgId), inArray(marketingSends.status, ["sent", "sending"]), inArray(marketingSends.quoteId, quoteIds)))
+            .where(and(eq(marketingSends.orgId, orgId), inArray(marketingSends.status, [...FOLLOWED_UP_STATUSES]), inArray(marketingSends.quoteId, quoteIds)))
             .groupBy(marketingSends.quoteId)
         : [],
     ]);

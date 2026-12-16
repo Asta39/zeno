@@ -5,6 +5,7 @@
  */
 import { applyMerge } from "@/lib/email-marketing";
 import { normalizeKePhone } from "@/lib/sms/phone";
+import type { SmsResult } from "@/lib/sms";
 
 /** GSM 03.38 default alphabet (one septet each). ESC itself isn't typeable, so it's left out. */
 const GSM_BASIC = new Set(
@@ -118,6 +119,14 @@ export function textable(
     out.recipients.push({ contactId: r.id, name: r.name, phone });
   }
   return out;
+}
+
+/**
+ * How to record one send. A timeout means the provider may already have the
+ * text, so it's `unknown`: never `failed`, which would let it be sent again.
+ */
+export function sendStatus(r: SmsResult): "sent" | "failed" | "unknown" {
+  return r.ok ? "sent" : r.uncertain ? "unknown" : "failed";
 }
 
 /** Recipients one `sendSmsBatchAction` call claims and texts. */
