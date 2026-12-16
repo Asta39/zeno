@@ -106,6 +106,8 @@ export default async function ContactDetail({
   // and follow up with them, but sees none of their money: no balances, no
   // document totals, no profitability/spend/statement.
   const showFinancials = !access || access.perms.has("financials");
+  // Deal values follow the Deals board rule: the books or marketing money.
+  const showDealAmounts = showFinancials || !!access?.perms.has("marketing_financials");
   const FINANCIAL_TABS = ["profitability", "spend", "statement"];
   // Document tabs follow the document module's own perm too: the Invoices/
   // Quotes/… modules show the same totals to anyone holding that perm without
@@ -486,7 +488,7 @@ export default async function ContactDetail({
                   {dealRows.length > 0 && (
                     <TableCard>
                       <thead className="hairline-b">
-                        <tr><Th>Date</Th><Th>Quote</Th><Th>Stage</Th>{showFinancials && <Th right>Value</Th>}</tr>
+                        <tr><Th>Date</Th><Th>Quote</Th><Th>Stage</Th>{showDealAmounts && <Th right>Value</Th>}</tr>
                       </thead>
                       <tbody>
                         {dealRows.map((r) => (
@@ -498,7 +500,7 @@ export default async function ContactDetail({
                               </Link>
                             </Td>
                             <Td><StatusPill status={r.pill} label={r.label} docType="quote" /></Td>
-                            {showFinancials && <Td right>{fmtKES(r.cents)}</Td>}
+                            {showDealAmounts && <Td right>{fmtKES(r.cents)}</Td>}
                           </tr>
                         ))}
                       </tbody>
@@ -508,13 +510,13 @@ export default async function ContactDetail({
                     <div className={dealRows.length > 0 ? "mt-6" : ""}>
                       <div className="text-[12px] font-medium text-[var(--color-ink-400)] mb-2">Deals added by hand</div>
                       <TableCard>
-                        <thead className="hairline-b"><tr><Th>Deal</Th><Th>Stage</Th>{showFinancials && <Th right>Value</Th>}</tr></thead>
+                        <thead className="hairline-b"><tr><Th>Deal</Th><Th>Stage</Th>{showDealAmounts && <Th right>Value</Th>}</tr></thead>
                         <tbody>
                           {handDeals.map((d) => (
                             <tr key={d.id} className="hairline-t">
                               <Td className="font-medium">{d.title}</Td>
                               <Td><StatusPill status={d.stage} /></Td>
-                              {showFinancials && <Td right>{fmtKES(d.amountCents)}</Td>}
+                              {showDealAmounts && <Td right>{fmtKES(d.amountCents)}</Td>}
                             </tr>
                           ))}
                         </tbody>
