@@ -39,8 +39,9 @@ export default async function SocialAccountsPage() {
 
   return (
     <>
-      <PageHeader title="Accounts & pillars" subtitle="Your brand's profiles and the themes you post about." action={<AccountForm team={opts.team} />} />
+      <PageHeader title="Accounts & pillars" subtitle="Your brand's profiles and the themes you post about." />
       <SocialNav active="/marketing/social/accounts" />
+      <div className="mb-5"><AccountForm team={opts.team} /></div>
 
       <div className="card overflow-x-auto mb-2">
         <table className="w-full min-w-[820px] text-[13px]">
