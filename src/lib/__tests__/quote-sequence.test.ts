@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { quoteJoins, quoteStillOpen, quoteSchedule, followedUpRecently, withQuoteNumber, quoteFieldMisused, triggerOf, shouldLeave, SEQUENCE_TEMPLATES, validateSteps, type QuoteFacts } from "../sequences";
+import { quoteJoins, quoteEnrolmentsToStop, quoteStillOpen, quoteSchedule, followedUpRecently, withQuoteNumber, quoteFieldMisused, triggerOf, shouldLeave, SEQUENCE_TEMPLATES, validateSteps, type QuoteFacts } from "../sequences";
 
 const TODAY = "2026-12-16";
 const ON = "2026-12-10T08:30:00.000Z"; // the sequence was switched on
@@ -111,4 +111,30 @@ test("followedUpRecently: within NUDGE_DAYS (6) Nairobi days of the last follow-
   assert.equal(followedUpRecently("2026-12-15", TODAY), true); // a manual text yesterday
   assert.equal(followedUpRecently("2026-12-11", TODAY), true); // 5 days ago
   assert.equal(followedUpRecently("2026-12-10", TODAY), false); // 6 days ago
+});
+
+test("quoteEnrolmentsToStop: active follow-ups whose quote is no longer open, for this customer", () => {
+  const open = [q({ id: 1 }), q({ id: 2, contactId: 11, validUntil: "2026-12-15" }), q({ id: 3, contactId: 99 })];
+  const had = [
+    { id: 10, contactId: 10, quoteId: 1, status: "active" }, // still open: keeps going
+    { id: 11, contactId: 11, quoteId: 2, status: "active" }, // expired yesterday
+    { id: 12, contactId: 12, quoteId: 4, status: "active" }, // accepted (no longer in the open list)
+    { id: 13, contactId: 13, quoteId: 3, status: "active" }, // the quote moved to another customer
+    { id: 14, contactId: 14, quoteId: null, status: "active" }, // no quote at all
+    { id: 15, contactId: 15, quoteId: 5, status: "done" }, // already finished: left alone
+  ];
+  assert.deepEqual(quoteEnrolmentsToStop(had, open, TODAY), [11, 12, 13, 14]);
+});
+
+test("A on Dec 1 accepted Dec 5, B on Dec 5: B joins on Dec 6 and its day-3 step (Dec 8) is sent", () => {
+  const steps = [{ delayDays: 3 }, { delayDays: 7 }];
+  const on = "2026-11-30T09:00:00.000Z";
+  const B = q({ id: 2, date: "2026-12-05" });
+  // Dec 6: A's follow-up is still active (its day-7 step is due Dec 8) but A was accepted, so only B is open.
+  const had = [{ id: 1, contactId: 10, quoteId: 1, status: "active" }];
+  const stop = quoteEnrolmentsToStop(had, [B], "2026-12-06");
+  assert.deepEqual(stop, [1]);
+  const active = new Set(had.filter((e) => e.status === "active" && !stop.includes(e.id)).map((e) => e.contactId));
+  assert.deepEqual(quoteJoins(on, "2026-12-06", [B], active, new Set([1])), [{ contactId: 10, quoteId: 2 }]);
+  assert.deepEqual(quoteSchedule(B.date, "2026-12-06", steps), { nextStep: 0, nextDue: "2026-12-08" });
 });

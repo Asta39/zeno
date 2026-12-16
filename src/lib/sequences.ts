@@ -99,6 +99,26 @@ export function quoteJoins(
 }
 
 /**
+ * Active follow-ups (of one "A quote is sent" sequence) whose quote is no
+ * longer open for that customer: decided, expired, voided or gone. They are
+ * stopped before anyone joins, so the customer's next open quote can start at
+ * once rather than wait for the old quote's next step day. `openQuotes` is
+ * every quote with status open; anything missing from it isn't open.
+ */
+export function quoteEnrolmentsToStop(
+  enrolments: { id: number; contactId: number; quoteId: number | null; status: string }[], openQuotes: QuoteFacts[], today: string,
+): number[] {
+  const byId = new Map(openQuotes.map((q) => [q.id, q]));
+  return enrolments
+    .filter((e) => {
+      if (e.status !== "active") return false;
+      const q = e.quoteId === null ? undefined : byId.get(e.quoteId);
+      return !quoteStillOpen(q && q.contactId === e.contactId ? q : undefined, today);
+    })
+    .map((e) => e.id);
+}
+
+/**
  * Where a quote follow-up starts. Step days count from the quote's date, not
  * the day it joined; steps whose day has already passed are skipped rather
  * than sent late. Null when every step is already past.

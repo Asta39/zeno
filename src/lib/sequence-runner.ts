@@ -9,7 +9,9 @@
  * valid-until date) the enrolment stops before anything is sent. Checking at
  * step time, rather than hooking every place a quote changes status, catches
  * every route a quote can leave "open" by. The step claim re-checks the quote
- * in the same UPDATE, so a quote accepted mid-run isn't texted.
+ * in the same UPDATE, so a quote accepted mid-run isn't texted. Enrolment
+ * runs the same check first, so a customer whose quote was decided can start
+ * on their next open quote the same day.
  *
  * Quote step days count from the quote's date; steps already past when the
  * quote joins are skipped. Each quote send is claimed under the same advisory
@@ -18,13 +20,13 @@
  * a manual and an automatic follow-up never land on back-to-back days.
  */
 import { db, org, contacts, documents, marketingSequences, sequenceSteps, sequenceEnrollments, marketingSends, promoCodes } from "@/db";
-import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, notExists, notInArray, or, sql } from "drizzle-orm";
 import { isDemoOrg } from "@/lib/demo";
 import { getOrgSmsConfig, sendSms, normalizeKePhone, type SmsResult } from "@/lib/sms";
 import { optedOutPhones } from "@/lib/sms-audience";
 import { applyMerge } from "@/lib/email-marketing";
 import { sendMarketingEmails, senderFor, type OutgoingEmail } from "@/lib/marketing-mailer";
-import { whoJoins, dueDate, shouldLeave, canReceive, quoteJoins, quoteStillOpen, quoteSchedule, followedUpRecently, withQuoteNumber, type ContactFacts, type QuoteFacts } from "@/lib/sequences";
+import { whoJoins, dueDate, shouldLeave, canReceive, quoteJoins, quoteEnrolmentsToStop, quoteStillOpen, quoteSchedule, followedUpRecently, withQuoteNumber, type ContactFacts, type QuoteFacts } from "@/lib/sequences";
 import { NUDGE_DAYS, FOLLOWED_UP_STATUSES } from "@/lib/deals-board";
 import { sendStatus } from "@/lib/sms-marketing";
 import { nairobiDateISO } from "@/lib/timezone";
@@ -87,6 +89,20 @@ const quoteFacts = {
   id: documents.id, number: documents.number, contactId: sql<number>`${documents.contactId}`, date: documents.date, status: documents.status, validUntil: documents.dueDate,
 };
 
+/**
+ * The quote is open for this customer right now (quoteStillOpen, in SQL), for
+ * re-checking inside the UPDATE that claims or stops an enrolment. Takes the
+ * enrolment's columns or literal values.
+ */
+const quoteOpenNow = (
+  orgId: number, today: string,
+  quoteId: number | typeof sequenceEnrollments.quoteId, contactId: number | typeof sequenceEnrollments.contactId,
+) =>
+  db.select({ one: sql`1` }).from(documents).where(and(
+    eq(documents.id, quoteId), eq(documents.orgId, orgId), eq(documents.type, "quote"), eq(documents.status, "open"),
+    eq(documents.contactId, contactId), or(isNull(documents.dueDate), gte(documents.dueDate, today)),
+  ));
+
 async function runOrg(orgId: number, seqs: Seq[], today: string) {
   const out = { enrolled: 0, sent: 0, skipped: 0, failed: 0, unknown: 0, stopped: 0 };
   const [o] = await db.select().from(org).where(eq(org.id, orgId));
@@ -116,9 +132,25 @@ async function runOrg(orgId: number, seqs: Seq[], today: string) {
     const first = stepsOf(s.id)[0];
     if (!first || !s.activatedAt) continue;
     if (s.trigger === "quote_sent") {
-      const had = await db.select({ contactId: sequenceEnrollments.contactId, quoteId: sequenceEnrollments.quoteId, status: sequenceEnrollments.status })
+      const had = await db.select({ id: sequenceEnrollments.id, contactId: sequenceEnrollments.contactId, quoteId: sequenceEnrollments.quoteId, status: sequenceEnrollments.status })
         .from(sequenceEnrollments).where(and(eq(sequenceEnrollments.orgId, orgId), eq(sequenceEnrollments.sequenceId, s.id)));
-      const activeContacts = new Set(had.filter((e) => e.status === "active").map((e) => e.contactId));
+      // Stop follow-ups whose quote was decided or expired first, so the customer's next
+      // open quote joins today instead of waiting for the old quote's next step day. The
+      // UPDATE re-checks the quote, as the step claim does: one still open now isn't stopped.
+      const toStop = quoteEnrolmentsToStop(had, openQuotes, today);
+      const stopped = new Set<number>();
+      for (let i = 0; i < toStop.length; i += 500) {
+        const rows = await db.update(sequenceEnrollments)
+          .set({ status: "stopped", nextDue: null })
+          .where(and(
+            eq(sequenceEnrollments.orgId, orgId), inArray(sequenceEnrollments.id, toStop.slice(i, i + 500)), eq(sequenceEnrollments.status, "active"),
+            notExists(quoteOpenNow(orgId, today, sequenceEnrollments.quoteId, sequenceEnrollments.contactId)),
+          ))
+          .returning({ id: sequenceEnrollments.id });
+        for (const r of rows) stopped.add(r.id);
+        out.stopped += rows.length;
+      }
+      const activeContacts = new Set(had.filter((e) => e.status === "active" && !stopped.has(e.id)).map((e) => e.contactId));
       const enrolledQuotes = new Set(had.map((e) => e.quoteId).filter((x): x is number => x !== null));
       // Steps count from the quote's date; a quote whose steps are all past has nothing to send.
       const plan = new Map<number, { nextStep: number; nextDue: string }>();
@@ -188,12 +220,7 @@ async function runOrg(orgId: number, seqs: Seq[], today: string) {
     // Quote step days count from the quote's date.
     const anchor = isQuote && quote ? quote.date : e.enrolledAt;
     // Re-check the quote in the claim itself: one accepted since it was loaded isn't followed up (next run stops it).
-    const stillOpenNow = !leave && isQuote && e.quoteId !== null
-      ? exists(db.select({ one: sql`1` }).from(documents).where(and(
-          eq(documents.id, e.quoteId), eq(documents.orgId, orgId), eq(documents.type, "quote"), eq(documents.status, "open"),
-          eq(documents.contactId, e.contactId), or(isNull(documents.dueDate), gte(documents.dueDate, today)),
-        )))
-      : undefined;
+    const stillOpenNow = !leave && isQuote && e.quoteId !== null ? exists(quoteOpenNow(orgId, today, e.quoteId, e.contactId)) : undefined;
     const [claimed] = await db.update(sequenceEnrollments)
       .set(leave ? { status: "stopped", nextDue: null } : next ? { nextStep: e.nextStep + 1, nextDue: dueDate(anchor, next) } : { nextStep: e.nextStep + 1, nextDue: null, status: "done" })
       .where(and(eq(sequenceEnrollments.id, e.id), eq(sequenceEnrollments.nextStep, e.nextStep), eq(sequenceEnrollments.status, "active"), stillOpenNow))
