@@ -76,7 +76,7 @@ export interface MarketingData {
   spendByDay: { date: string; cents: number }[];
   /** Bills and expenses tagged with a campaign. */
   spendDocs: MkSpendDoc[];
-  /** One row per SMS a campaign tried to send. */
+  /** One row per SMS a campaign sent to the provider (see smsReachedProvider). */
   sms: { date: string; ok: boolean; smsCampaignId: number }[];
   /** First invoice date per contact. */
   firstInvoice: Map<number, string>;
@@ -159,7 +159,11 @@ export async function loadMarketingData(to: string): Promise<MarketingData> {
       .leftJoin(contacts, eq(documents.contactId, contacts.id))
       .where(and(eq(documents.orgId, orgId), inArray(documents.type, ["bill", "expense"]), eq(documents.isTemplate, false),
         notInArray(documents.status, SPEND_EXCLUDED), isNotNull(documents.marketingCampaignId), lte(documents.date, to))),
-    db.select({ sentAt: campaignRecipients.sentAt, status: campaignRecipients.status, smsCampaignId: campaigns.id, campaignSentAt: campaigns.sentAt })
+    db.select({
+        sentAt: campaignRecipients.sentAt, status: campaignRecipients.status, smsCampaignId: campaigns.id, campaignSentAt: campaigns.sentAt,
+        // The batch sender writes a marketing_sends row for every text the provider answered.
+        logged: sql<boolean>`exists (select 1 from marketing_sends ms where ms.org_id = ${orgId} and ms.sms_campaign_id = ${campaigns.id} and ms.contact_id = ${campaignRecipients.contactId})`,
+      })
       .from(campaignRecipients)
       .innerJoin(campaigns, eq(campaignRecipients.campaignId, campaigns.id))
       .where(eq(campaigns.orgId, orgId)),
@@ -220,6 +224,7 @@ export async function loadMarketingData(to: string): Promise<MarketingData> {
     spendByDay: spendRows.map((r) => ({ date: r.date, cents: Number(r.cents) })),
     spendDocs: spendDocRows.map((r) => ({ ...r, netCents: Number(r.netCents), campaignId: r.campaignId! })),
     sms: smsRows
+      .filter((r) => smsReachedProvider({ status: r.status, sentAt: r.sentAt, logged: Boolean(r.logged) }))
       .map((r) => ({ date: (r.sentAt ?? r.campaignSentAt ?? "").slice(0, 10), ok: r.status === "sent", smsCampaignId: r.smsCampaignId }))
       .filter((r) => r.date && r.date <= to),
     clicks: clickRows.map((r) => ({ date: r.date, linkId: r.linkId, source: normalizeSource(r.source), n: Number(r.n) })),
@@ -229,6 +234,22 @@ export async function loadMarketingData(to: string): Promise<MarketingData> {
     sends: sendRows.flatMap((r) => Array.from({ length: Number(r.n) }, () => ({ date: r.date, channel: r.channel, kind: r.followup ? "followup" as const : "campaign" as const, ok: r.status === "sent" }))),
     quotes: quoteRows.map((r) => ({ ...r, contactId: r.contactId ?? 0, netCents: Number(r.netCents), invoice: invoiceByQuote.get(r.id) ?? null })),
   };
+}
+
+/**
+ * Did this campaign text go to the SMS provider, so it counts as attempted?
+ * `sent` and `sending` did, and so did `unknown` (no answer: it may have
+ * arrived). A `failed` row did only if the provider answered, which the batch
+ * sender records as a marketing_sends row (`logged`); rows it failed before
+ * sending (opted out or removed since the start, too long for this contact)
+ * have none. The old one-shot sender wrote no marketing_sends rows, but it
+ * called the provider for every row and left failed ones with no sent_at, so
+ * those count. `pending` hasn't gone yet.
+ */
+export function smsReachedProvider(r: { status: string; sentAt: string | null; logged: boolean }): boolean {
+  if (r.status === "sent" || r.status === "sending" || r.status === "unknown") return true;
+  if (r.status === "failed") return r.logged || r.sentAt === null;
+  return false;
 }
 
 // ── Snapshot for one period ─────────────────────────────────────────────────

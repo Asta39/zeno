@@ -8,6 +8,7 @@ import {
   campaignResults,
   promoResults,
   sourceBreakdown,
+  smsReachedProvider,
   MARKETING_KPIS,
   type MarketingData,
   type MkContact,
@@ -171,4 +172,19 @@ test("source breakdown counts leads, first purchases and sales per source", () =
   const ig = rows.find((r) => r.source === "Instagram")!;
   assert.deepEqual({ leads: ig.leads, customers: ig.customers, rev: ig.revenueCents }, { leads: 1, customers: 1, rev: 170 });
   assert.equal(rows.find((r) => r.source === "Not known")!.leads, 1);
+});
+
+test("smsReachedProvider: only texts that went to the SMS provider count as attempted", () => {
+  const at = "2026-11-01T09:00:00.000Z";
+  assert.equal(smsReachedProvider({ status: "sent", sentAt: at, logged: true }), true);
+  // No answer from the provider: it was attempted (and may have arrived).
+  assert.equal(smsReachedProvider({ status: "unknown", sentAt: at, logged: false }), true);
+  assert.equal(smsReachedProvider({ status: "sending", sentAt: at, logged: false }), true);
+  // The provider said no: a marketing_sends row was written.
+  assert.equal(smsReachedProvider({ status: "failed", sentAt: at, logged: true }), true);
+  // Failed before sending (opted out, contact removed, too long): no marketing_sends row.
+  assert.equal(smsReachedProvider({ status: "failed", sentAt: at, logged: false }), false);
+  assert.equal(smsReachedProvider({ status: "pending", sentAt: null, logged: false }), false);
+  // The old one-shot sender always called the provider and left failed rows without a sent_at.
+  assert.equal(smsReachedProvider({ status: "failed", sentAt: null, logged: false }), true);
 });
