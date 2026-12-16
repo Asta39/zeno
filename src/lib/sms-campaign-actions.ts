@@ -55,7 +55,7 @@ async function guard(what: string): Promise<Access> {
 }
 const done = () => {
   revalidatePath("/marketing", "layout");
-  revalidatePath("/campaigns");
+  revalidatePath("/marketing/sms");
 };
 
 /** The host opt-out links use, without the scheme, e.g. `zenobooks.co.ke`. */
@@ -65,6 +65,9 @@ async function optOutHost(): Promise<string> {
 }
 /** A link as long as a real one on this host (5-character contact id), for counting parts. */
 const sampleLink = (host: string) => `${host}/s/zzzzz.AAAAAAAA`;
+
+/** The price per SMS is a money figure: only people who may see money get it. */
+const seesMoney = (a: Access) => a.perms.has("financials") || a.perms.has("marketing_financials");
 
 async function smsPrice(orgId: number): Promise<number | null> {
   const [row] = await db.select({ price: smsSettings.pricePerSmsCents }).from(smsSettings).where(eq(smsSettings.orgId, orgId));
@@ -178,13 +181,13 @@ export async function smsAudienceCountAction(type: SmsAudienceType, key: string 
 }>> {
   try {
     return await withOrg(async () => {
-      await access();
+      const a = await access();
       if (!AUDIENCE_TYPES.includes(type)) throw new Error("Pick who it goes to");
       const orgId = currentOrgId();
       const { recipients, optedOut, noPhone, duplicatePhone } = await loadSmsAudience(orgId, type, key);
       return {
         count: recipients.length, optedOut, noPhone, duplicatePhone,
-        pricePerSmsCents: await smsPrice(orgId),
+        pricePerSmsCents: seesMoney(a) ? await smsPrice(orgId) : null,
         optOutSample: sampleLink(await optOutHost()),
       };
     });
@@ -194,19 +197,22 @@ export async function smsAudienceCountAction(type: SmsAudienceType, key: string 
 }
 
 /**
- * The number the composer prefills for "Send a test": the phone on the
- * signed-in person's sign-in account, if it's a Kenyan mobile. Members have
- * no phone of their own in Zeno, so this is often null.
+ * What the composer needs before any audience is picked, without counting
+ * one: a sample opt-out link as long as the real ones on this host (so parts
+ * are counted as the server checks them), the price per SMS (null unless
+ * this person may see money), and the number to prefill for "Send a test":
+ * the phone on their sign-in account, if it's a Kenyan mobile. Members have
+ * no phone of their own in Zeno, so that is often null.
  */
-export async function smsTestDefaultsAction(): Promise<Result<{ phone: string | null }>> {
+export async function smsComposerDefaultsAction(): Promise<Result<{ optOutSample: string; pricePerSmsCents: number | null; testPhone: string | null }>> {
   try {
     return await withOrg(async () => {
-      await access();
-      const user = await getUser();
-      return { phone: user?.phone ? normalizeKePhone(user.phone) : null };
+      const a = await access();
+      const [host, price, user] = await Promise.all([optOutHost(), seesMoney(a) ? smsPrice(currentOrgId()) : null, getUser()]);
+      return { optOutSample: sampleLink(host), pricePerSmsCents: price, testPhone: user?.phone ? normalizeKePhone(user.phone) : null };
     });
   } catch (e) {
-    return fail(e, "Could not load your phone number");
+    return fail(e, "Could not load the SMS composer");
   }
 }
 

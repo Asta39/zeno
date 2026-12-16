@@ -54,11 +54,17 @@ export default async function SmsDetailPage(props: { params: Promise<{ id: strin
       .limit(RECIPIENT_LIMIT);
     if (c.status !== "sent" || !c.sentAt) return { ...base, recipients, results: null };
 
+    // The window starts at the first text, not when sending finished (a send
+    // resumed the next day would miss day-one buyers and opt-outs).
+    // Old campaigns without recipient times fall back to sent_at.
+    const [first] = await db.select({ at: sql<string | null>`min(${campaignRecipients.sentAt})` })
+      .from(campaignRecipients).where(eq(campaignRecipients.campaignId, id));
+    const anchor = first?.at ?? c.sentAt;
     // Results read every texted person, not just the rows listed above.
     const sends = await db.select({ contactId: campaignRecipients.contactId, status: campaignRecipients.status })
       .from(campaignRecipients).where(and(eq(campaignRecipients.campaignId, id), eq(campaignRecipients.status, "sent")));
     const ids = [...new Set(sends.map((s) => s.contactId))];
-    const from = c.sentAt.slice(0, 10);
+    const from = anchor.slice(0, 10);
     const [invoices, optOuts] = ids.length ? await Promise.all([
       db.select({ contactId: documents.contactId, date: documents.date, netCents: documents.subtotalCents, promoCodeId: documents.promoCodeId }).from(documents)
         .where(and(eq(documents.orgId, orgId), eq(documents.type, "invoice"), eq(documents.isTemplate, false), notInArray(documents.status, ["draft", "void"]),
@@ -66,7 +72,7 @@ export default async function SmsDetailPage(props: { params: Promise<{ id: strin
       db.select({ contactId: contacts.id, at: contacts.marketingConsentAt }).from(contacts)
         .where(and(eq(contacts.orgId, orgId), inArray(contacts.id, ids), eq(contacts.marketingConsent, "opted_out"))),
     ]) : [[], []];
-    const results = emailResults({ sentAt: c.sentAt, sends: sends.map((s) => ({ ...s, variant: null })), invoices, optOuts, promoCodeId: c.promoCodeId });
+    const results = emailResults({ sentAt: anchor, sends: sends.map((s) => ({ ...s, variant: null })), invoices, optOuts, promoCodeId: c.promoCodeId });
     return { ...base, recipients, results };
   });
   if (!data) notFound();
@@ -95,6 +101,7 @@ export default async function SmsDetailPage(props: { params: Promise<{ id: strin
             promos: c.promoCodeId && data.promoCode && !opts.promos.some((p) => p.id === c.promoCodeId) ? [...opts.promos, { id: c.promoCodeId, code: data.promoCode }] : opts.promos,
             businessName: access.orgRow.name,
             canSend: data.canSend,
+            showPrice: money,
           }}
         />
       </>
@@ -138,7 +145,7 @@ export default async function SmsDetailPage(props: { params: Promise<{ id: strin
             <div><dt className="inline text-[var(--color-ink-400)]">To: </dt><dd className="inline">{audience}</dd></div>
             {data.promoCode && <div><dt className="inline text-[var(--color-ink-400)]">Promo code: </dt><dd className="inline">{data.promoCode}</dd></div>}
             {data.campaignName && <div><dt className="inline text-[var(--color-ink-400)]">Campaign: </dt><dd className="inline"><Link className="hover:underline" href={`/marketing/campaigns/${c.marketingCampaignId}`}>{data.campaignName}</Link></dd></div>}
-            {c.pricePerSmsCents != null && <div><dt className="inline text-[var(--color-ink-400)]">Price per SMS: </dt><dd className="inline">KSh {(c.pricePerSmsCents / 100).toFixed(2)}</dd></div>}
+            {money && c.pricePerSmsCents != null && <div><dt className="inline text-[var(--color-ink-400)]">Price per SMS: </dt><dd className="inline">KSh {(c.pricePerSmsCents / 100).toFixed(2)}</dd></div>}
           </dl>
         </div>
         <div className="card overflow-x-auto">

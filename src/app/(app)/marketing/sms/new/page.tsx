@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 /** `?audience=segment&key=win_back`, `?audience=group&key=12` or `?audience=open_quote` preselect who it goes to; `?promo=<id>` a promo code. */
 export default async function NewSmsPage(props: { searchParams: Promise<{ audience?: string; key?: string; promo?: string }> }) {
   const sp = await props.searchParams;
-  const { access } = await smsAccess();
+  const { access, money } = await smsAccess();
   const { opts, canSend } = await withOrg(async () => {
     const [opts, cfg] = await Promise.all([loadEmailOptions(access.orgId), getOrgSmsConfig(access.orgId)]);
     return { opts, canSend: !!cfg };
@@ -37,6 +37,7 @@ export default async function NewSmsPage(props: { searchParams: Promise<{ audien
         promos={opts.promos}
         businessName={access.orgRow.name}
         canSend={canSend}
+        showPrice={money}
       />
     </>
   );

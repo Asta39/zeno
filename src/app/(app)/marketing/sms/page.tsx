@@ -16,8 +16,17 @@ export const dynamic = "force-dynamic";
 export default async function SmsPage() {
   const { access, money } = await smsAccess();
   const orgId = access.orgId;
-  const { rows, groups, results, canSend } = await withOrg(async () => {
-    const [rows, groups, results, cfg] = await Promise.all([
+  const { rows, groups, results, anchors, canSend } = await withOrg(async () => {
+    // Results start at each campaign's first text (its earliest recipient
+    // time), not when sending finished; old campaigns fall back to sent_at.
+    const firsts = db.select({ campaignId: campaignRecipients.campaignId, first: sql<string | null>`min(${campaignRecipients.sentAt})`.as("first") })
+      .from(campaignRecipients)
+      .innerJoin(campaigns, eq(campaigns.id, campaignRecipients.campaignId))
+      .where(and(eq(campaigns.orgId, orgId), eq(campaigns.status, "sent")))
+      .groupBy(campaignRecipients.campaignId)
+      .as("firsts");
+    const anchor = sql`coalesce(${firsts.first}, ${campaigns.sentAt})`;
+    const [rows, groups, results, anchors, cfg] = await Promise.all([
       db.select().from(campaigns).where(eq(campaigns.orgId, orgId)).orderBy(desc(campaigns.id)),
       db.select({ id: customerGroups.id, name: customerGroups.name }).from(customerGroups).where(eq(customerGroups.orgId, orgId)),
       // Who bought within the results window after each sent campaign, the
@@ -30,20 +39,26 @@ export default async function SmsPage() {
       })
         .from(campaignRecipients)
         .innerJoin(campaigns, eq(campaigns.id, campaignRecipients.campaignId))
+        .leftJoin(firsts, eq(firsts.campaignId, campaigns.id))
         .innerJoin(documents, and(
           eq(documents.orgId, campaigns.orgId),
           eq(documents.contactId, campaignRecipients.contactId),
           eq(documents.type, "invoice"),
           eq(documents.isTemplate, false),
           notInArray(documents.status, ["draft", "void"]),
-          sql`${documents.date} >= left(${campaigns.sentAt}, 10)`,
-          sql`${documents.date} <= to_char(left(${campaigns.sentAt}, 10)::date + ${RESULT_WINDOW_DAYS}::int, 'YYYY-MM-DD')`,
+          sql`${documents.date} >= left(${anchor}, 10)`,
+          sql`${documents.date} <= to_char(left(${anchor}, 10)::date + ${RESULT_WINDOW_DAYS}::int, 'YYYY-MM-DD')`,
         ))
         .where(and(eq(campaigns.orgId, orgId), eq(campaigns.status, "sent"), eq(campaignRecipients.status, "sent")))
         .groupBy(campaignRecipients.campaignId),
+      db.select({ campaignId: firsts.campaignId, first: firsts.first }).from(firsts),
       getOrgSmsConfig(orgId),
     ]);
-    return { rows, groups, results: new Map(results.map((r) => [r.campaignId, { buyers: Number(r.buyers), revenueCents: Number(r.revenue) }])), canSend: !!cfg };
+    return {
+      rows, groups, canSend: !!cfg,
+      results: new Map(results.map((r) => [r.campaignId, { buyers: Number(r.buyers), revenueCents: Number(r.revenue) }])),
+      anchors: new Map(anchors.map((a) => [a.campaignId, a.first])),
+    };
   });
   const today = todayISO();
 
@@ -78,7 +93,8 @@ export default async function SmsPage() {
             <tbody>
               {rows.map((r) => {
                 const res = r.status === "sent" && r.sentAt ? results.get(r.id) ?? { buyers: 0, revenueCents: 0 } : null;
-                const soFar = r.sentAt ? addDays(r.sentAt.slice(0, 10), RESULT_WINDOW_DAYS) >= today : false;
+                const from = anchors.get(r.id) ?? r.sentAt;
+                const soFar = from ? addDays(from.slice(0, 10), RESULT_WINDOW_DAYS) >= today : false;
                 const draft = r.status === "draft";
                 return (
                   <tr key={r.id} className="hairline-t">

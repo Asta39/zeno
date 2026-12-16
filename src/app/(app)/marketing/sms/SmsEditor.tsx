@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  saveSmsCampaignAction, deleteSmsDraftAction, smsAudienceCountAction, smsTestDefaultsAction,
+  saveSmsCampaignAction, deleteSmsDraftAction, smsAudienceCountAction, smsComposerDefaultsAction,
   sendTestSmsAction, startSmsCampaignAction, type SmsCampaignInput,
 } from "@/lib/sms-campaign-actions";
 import type { SmsAudienceType } from "@/lib/sms-audience";
@@ -46,35 +46,40 @@ export interface SmsEditorProps {
   businessName: string;
   /** The org has a working SMS setup, so tests and sends can go out. */
   canSend: boolean;
+  /** May see money (financials or marketing_financials): the KSh cost shows. */
+  showPrice: boolean;
 }
 
-export function SmsEditor({ id, initial, groups, segments, campaigns, promos, businessName, canSend, onStarted }: SmsEditorProps & { onStarted?: (total: number) => void }) {
+export function SmsEditor({ id, initial, groups, segments, campaigns, promos, businessName, canSend, showPrice, onStarted }: SmsEditorProps & { onStarted?: (total: number) => void }) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [count, setCount] = useState<Count | null>(null);
-  // The opt-out sample and price don't depend on the audience, so keep the
-  // last ones seen while a new count loads (or no group is picked yet).
+  // The opt-out sample and price don't depend on the audience: loaded once.
   const [sample, setSample] = useState<{ link: string; price: number | null } | null>(null);
   const [testOpen, setTestOpen] = useState(false);
   const [testTo, setTestTo] = useState("");
   const [pending, start] = useTransition();
   const set = <K extends keyof SmsCampaignInput>(k: K, val: SmsCampaignInput[K]) => setV((s) => ({ ...s, [k]: val }));
 
+  useEffect(() => {
+    let live = true;
+    smsComposerDefaultsAction().then((r) => {
+      if (!live || r.error !== undefined) return;
+      setSample({ link: r.optOutSample, price: r.pricePerSmsCents });
+      if (r.testPhone) setTestTo((t) => t || r.testPhone!);
+    });
+    return () => { live = false; };
+  }, []);
+
   // Count only when the audience changes, never per keystroke.
   const needsKey = v.audienceType === "group" || v.audienceType === "segment";
   useEffect(() => {
+    setCount(null);
+    if (needsKey && !v.audienceKey) return;
     let live = true;
-    const ready = !needsKey || !!v.audienceKey;
-    if (!ready) setCount(null);
-    // With no group or segment picked yet, still fetch once for the opt-out sample and price.
-    smsAudienceCountAction(ready ? v.audienceType : "all", ready ? v.audienceKey : null).then((r) => {
-      if (!live) return;
-      if (r.error !== undefined) { if (ready) setCount(null); return; }
-      setSample({ link: r.optOutSample, price: r.pricePerSmsCents });
-      if (ready) setCount(r);
-    });
+    smsAudienceCountAction(v.audienceType, v.audienceKey).then((r) => { if (live && r.error === undefined) setCount(r); });
     return () => { live = false; };
   }, [v.audienceType, v.audienceKey, needsKey]);
 
@@ -83,11 +88,13 @@ export function SmsEditor({ id, initial, groups, segments, campaigns, promos, bu
   // plus an opt-out link as long as the real ones on this host.
   const sizing = useMemo(() => {
     if (!sample) return null;
-    const full = withOptOut(worstCase(v.message, { business: businessName, promoCode }), sample.link);
-    const odd = [...new Set(Array.from(v.message).filter((ch) => !isGsm7(ch)))];
+    // Trimmed, as the server saves and checks it.
+    const message = v.message.trim();
+    const full = withOptOut(worstCase(message, { business: businessName, promoCode }), sample.link);
+    const odd = [...new Set(Array.from(message).filter((ch) => !isGsm7(ch)))];
     return { units: smsUnits(full), parts: smsParts(full), gsm: isGsm7(full), odd };
   }, [v.message, businessName, promoCode, sample]);
-  const cost = count && sizing ? costLine(count.count, sizing.parts, sample?.price ?? null) : null;
+  const cost = count && sizing ? costLine(count.count, sizing.parts, showPrice ? sample?.price ?? null : null) : null;
   const preview = applyMerge(v.message || "Your text shows here.", { name: "Wanjiku Kamau", business: businessName, promoCode: promoCode ?? "{promo_code}" });
   const tooLong = !!sizing && sizing.parts > MAX_SMS_PARTS;
 
@@ -102,11 +109,7 @@ export function SmsEditor({ id, initial, groups, segments, campaigns, promos, bu
   };
   const insert = (tag: string) => set("message", `${v.message}${v.message && !v.message.endsWith(" ") && !v.message.endsWith("\n") ? " " : ""}{${tag}}`);
 
-  const openTest = () => {
-    setTestOpen(true);
-    if (testTo) return;
-    smsTestDefaultsAction().then((r) => { if (r.error === undefined && r.phone) setTestTo((t) => t || r.phone!); });
-  };
+  const openTest = () => setTestOpen(true);
   const sendTest = () => {
     setError(null); setNote(null);
     start(async () => {
@@ -225,7 +228,7 @@ export function SmsEditor({ id, initial, groups, segments, campaigns, promos, bu
         {count && sizing && cost && (
           <div className="rounded-lg bg-[var(--color-ink-50)] px-3.5 py-2.5 text-[13px]">
             <span className="tnum">{n(count.count)} × {sizing.parts} = <b>{n(cost.sms)} SMS</b>{cost.cents != null && <> ≈ <b>{ksh(cost.cents)}</b></>}</span>
-            {cost.cents == null && <span className="block text-[11.5px] text-[var(--color-ink-500)]">Add your price per SMS under <Link href="/settings/sms" className="underline">Settings → SMS</Link> to see the cost in KSh.</span>}
+            {cost.cents == null && showPrice && <span className="block text-[11.5px] text-[var(--color-ink-500)]">Add your price per SMS under <Link href="/settings/sms" className="underline">Settings → SMS</Link> to see the cost in KSh.</span>}
           </div>
         )}
 
