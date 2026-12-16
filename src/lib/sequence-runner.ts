@@ -61,7 +61,7 @@ async function runOrg(orgId: number, seqs: Seq[], today: string) {
     for (let i = 0; i < ids.length; i += 500) {
       const rows = await db.insert(sequenceEnrollments)
         .values(ids.slice(i, i + 500).map((contactId) => ({ orgId, sequenceId: s.id, contactId, enrolledAt: today, nextStep: 0, nextDue: dueDate(today, first), status: "active" })))
-        .onConflictDoNothing({ target: [sequenceEnrollments.sequenceId, sequenceEnrollments.contactId] })
+        .onConflictDoNothing()
         .returning({ id: sequenceEnrollments.id });
       out.enrolled += rows.length;
     }

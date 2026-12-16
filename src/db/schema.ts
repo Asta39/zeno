@@ -9,6 +9,7 @@ import {
   index,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 /**
  * All money is stored as integer cents (KES). Quantities are doubles.
@@ -1216,6 +1217,8 @@ export const smsSettings = pgTable("sms_settings", {
   provider: text("provider").notNull().default("advanta"),
   enabled: boolean("enabled").notNull().default(false),
   configJson: text("config_json"), // encrypted: apiKey, partnerId, senderId
+  /** What one SMS part costs this org, in cents. Null when not set. */
+  pricePerSmsCents: money("price_per_sms_cents"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at"),
 }, (t) => ({
@@ -1243,7 +1246,16 @@ export const campaigns = pgTable("campaigns", {
   id: serial("id").primaryKey(),
   orgId: integer("org_id").notNull().references(() => org.id),
   name: text("name").notNull(),
-  groupId: integer("group_id").notNull(),
+  /** Set only when audienceType is "group". */
+  groupId: integer("group_id"),
+  /** all | group | segment | open_quote */
+  audienceType: text("audience_type").notNull().default("group"),
+  /** The group or segment id (as text) for audienceType group or segment. */
+  audienceKey: text("audience_key"),
+  /** Promo code merged into {promo_code}, if any. */
+  promoCodeId: integer("promo_code_id"),
+  /** Price per SMS part snapshotted when the send starts, in cents. */
+  pricePerSmsCents: money("price_per_sms_cents"),
   message: text("message").notNull(),
   status: text("status").notNull().default("draft"), // draft | sending | sent | failed
   createdByMemberId: integer("created_by_member_id"),
@@ -1307,12 +1319,15 @@ export const campaignRecipients = pgTable("campaign_recipients", {
   id: serial("id").primaryKey(),
   campaignId: integer("campaign_id").notNull().references(() => campaigns.id),
   contactId: integer("contact_id").notNull(),
+  /** Contact name at send time, for {first_name} and the results list. */
+  contactName: text("contact_name"),
   phone: text("phone").notNull(),
-  status: text("status").notNull().default("pending"), // pending | sent | failed
+  status: text("status").notNull().default("pending"), // pending | sending | sent | failed | unknown
   sentAt: text("sent_at"),
   error: text("error"),
 }, (t) => ({
   campaignIdx: index("idx_campaign_recipients_campaign").on(t.campaignId),
+  campaignContactUnique: uniqueIndex("idx_campaign_recipients_unique").on(t.campaignId, t.contactId),
 }));
 
 export const portalOtps = pgTable("portal_otps", {
@@ -2024,8 +2039,15 @@ export const sequenceEnrollments = pgTable("sequence_enrollments", {
   nextStep: integer("next_step").notNull().default(0), // index into the ordered steps
   nextDue: text("next_due"), // date
   status: text("status").notNull().default("active"), // active | done | stopped
+  /** The quote this enrolment follows up ("A quote is sent" trigger); null otherwise. */
+  quoteId: integer("quote_id"),
 }, (t) => ({
-  seqContactUnique: uniqueIndex("idx_sequence_enrollments_unique").on(t.sequenceId, t.contactId),
+  /** One enrolment per contact per sequence, or per quote for quote-sent sequences. */
+  seqContactQuoteUnique: uniqueIndex("idx_sequence_enrollments_unique_v2").on(
+    t.sequenceId,
+    t.contactId,
+    sql`coalesce(${t.quoteId}, 0)`,
+  ),
   orgDueIdx: index("idx_sequence_enrollments_due").on(t.orgId, t.status, t.nextDue),
 }));
 

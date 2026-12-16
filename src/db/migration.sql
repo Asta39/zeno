@@ -1508,7 +1508,7 @@ CREATE TABLE IF NOT EXISTS sequence_enrollments (
   next_due TEXT,
   status TEXT NOT NULL DEFAULT 'active'
 );
-CREATE UNIQUE INDEX IF NOT EXISTS idx_sequence_enrollments_unique ON sequence_enrollments (sequence_id, contact_id);
+-- Unique enrolment index: idx_sequence_enrollments_unique_v2, created further down (per quote).
 CREATE INDEX IF NOT EXISTS idx_sequence_enrollments_due ON sequence_enrollments (org_id, status, next_due);
 ALTER TABLE sequence_enrollments ENABLE ROW LEVEL SECURITY;
 
@@ -1535,3 +1535,17 @@ ALTER TABLE documents ADD COLUMN IF NOT EXISTS decided_at TEXT;
 ALTER TABLE marketing_sends ADD COLUMN IF NOT EXISTS sms_campaign_id INTEGER;
 ALTER TABLE marketing_sends ADD COLUMN IF NOT EXISTS quote_id INTEGER;
 CREATE INDEX IF NOT EXISTS idx_marketing_sends_sms_campaign ON marketing_sends (org_id, sms_campaign_id);
+
+-- SMS in Marketing: audiences beyond a group, promo codes, a price snapshot,
+-- resumable batched sends (one recipient row per contact) and per-quote follow-ups.
+ALTER TABLE campaigns ALTER COLUMN group_id DROP NOT NULL;
+ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS audience_type TEXT NOT NULL DEFAULT 'group';
+ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS audience_key TEXT;
+ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS promo_code_id INTEGER;
+ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS price_per_sms_cents BIGINT;
+ALTER TABLE campaign_recipients ADD COLUMN IF NOT EXISTS contact_name TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_campaign_recipients_unique ON campaign_recipients (campaign_id, contact_id);
+ALTER TABLE sms_settings ADD COLUMN IF NOT EXISTS price_per_sms_cents BIGINT;
+ALTER TABLE sequence_enrollments ADD COLUMN IF NOT EXISTS quote_id INTEGER;
+DROP INDEX IF EXISTS idx_sequence_enrollments_unique;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sequence_enrollments_unique_v2 ON sequence_enrollments (sequence_id, contact_id, COALESCE(quote_id, 0));

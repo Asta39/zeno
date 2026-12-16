@@ -81,6 +81,8 @@ export async function sendCampaignAction(campaignId: number) {
     const [campaign] = await db.select().from(campaigns).where(and(eq(campaigns.orgId, orgId), eq(campaigns.id, campaignId))).limit(1);
     if (!campaign) throw new Error("Campaign not found");
     if (campaign.status === "sending" || campaign.status === "sent") throw new Error("This campaign has already been sent");
+    const groupId = campaign.groupId;
+    if (groupId == null) throw new Error("This campaign has no customer group");
 
     const cfg = await getOrgSmsConfig(orgId);
     if (!cfg) throw new Error("Configure your SMS provider under Settings → SMS first");
@@ -89,7 +91,7 @@ export async function sendCampaignAction(campaignId: number) {
       .select({ id: contacts.id, phone: contacts.phone, consent: contacts.marketingConsent })
       .from(contactGroupMemberships)
       .innerJoin(contacts, eq(contactGroupMemberships.contactId, contacts.id))
-      .where(and(eq(contactGroupMemberships.orgId, orgId), eq(contactGroupMemberships.groupId, campaign.groupId), eq(contacts.archived, false)));
+      .where(and(eq(contactGroupMemberships.orgId, orgId), eq(contactGroupMemberships.groupId, groupId), eq(contacts.archived, false)));
     // Contacts who opted out of marketing are never messaged (Data Protection Act).
     const recipients = members.filter((r) => r.consent !== "opted_out");
     const optedOutCount = members.length - recipients.length;
