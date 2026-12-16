@@ -104,6 +104,16 @@ test("isNewLead: a contact with only a draft quote is still a new lead", () => {
   assert.equal(isNewLead(lead({ quotes: [{ id: 1, number: "QT-0001", status: "draft" }] }), TODAY), true);
 });
 
+test("isNewLead: merged and draft quotes don't hide a new lead", () => {
+  assert.equal(isNewLead(lead({ createdAt: "2026-12-10", quotes: [
+    { id: 1, number: "QT-0001", status: "merged" }, { id: 2, number: "QT-0002", status: "draft" },
+  ] }), TODAY), true);
+});
+
+test("isNewLead: a void quote doesn't hide a new lead", () => {
+  assert.equal(isNewLead(lead({ quotes: [{ id: 1, number: "QT-0001", status: "void" }] }), TODAY), true);
+});
+
 test("isNewLead: contacts older than 30 days or with an invoice are not new leads", () => {
   assert.equal(isNewLead(lead({ createdAt: "2026-11-01" }), TODAY), false);
   assert.equal(isNewLead(lead({ hasInvoice: true }), TODAY), false);
