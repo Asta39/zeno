@@ -2,6 +2,7 @@ import { DocumentEditor } from "@/components/DocumentEditor";
 import { requirePerm } from "@/lib/guard";
 import { editorOptions, fetchInitialData } from "@/components/docData";
 import { PageHeader } from "@/components/ui";
+import { todayISO } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +20,11 @@ export default async function NewQuotePage({
   if (templateId) {
     try {
       const data = await fetchInitialData(Number(templateId));
-      // Clear ID and isTemplate so it saves as a new normal document. Clear
-      // dueDate too: a template's fixed valid-until date would be stale, so
-      // the editor's default (30 days after the quote date) applies instead.
-      initialData = { ...data, id: undefined, isTemplate: undefined, dueDate: undefined };
+      // Clear ID and isTemplate so it saves as a new normal document. A new
+      // quote starts today, and its dueDate is cleared so the editor's default
+      // valid-until (30 days after the quote date) applies instead of the
+      // template's stale fixed date.
+      initialData = { ...data, id: undefined, isTemplate: undefined, date: todayISO(), dueDate: undefined };
     } catch (err) {}
   }
   return (
