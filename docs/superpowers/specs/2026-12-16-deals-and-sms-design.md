@@ -110,7 +110,7 @@ The columns are queries, not stored rows. Each card is one **contact** (New lead
   - A live count of characters and parts. Merge fields count at their longest likely length, and the 30-character opt-out link is included.
   - Audience size with exclusions (opted out, no phone), and the **cost check**: "412 people × 2 parts = 824 SMS". If the org has entered a price per SMS under Settings → SMS (a new optional field), it also shows KSh.
   - **Send a test to me.**
-- **Opt-out.** Each marketing text ends with a short opt-out link. Advanta can't pass "STOP" replies to Zeno. Today's `/u/<token>` link is about 55–60 characters, so add a short code instead: a 7-character random code per contact, stored in a small table, served at `/s/<code>` (`zenobooks.co.ke/s/Ab3dE9x`, about 25 characters). The code opens the same opt-out page as `/u/`. The part counter includes it.
+- **Opt-out.** Each marketing text ends with a short opt-out link. Advanta can't pass "STOP" replies to Zeno. Today's `/u/<token>` link is about 55–60 characters, so add a short signed code instead, served at `/s/<code>`. The code is the contact id in base 36, a dot, and an 8-character signature (`zenobooks.co.ke/s/9ix.Ab3dE9xQ`, about 30 characters). It needs no table, because the contact id finds the org. The code opens the same opt-out page as `/u/`. The part counter includes it.
 - **Sending:**
   1. "Send" claims the draft (`draft` → `sending`, so a double click can't send twice).
   2. It writes one `pending` recipient row per person, using the existing `campaign_recipients` table plus a uniqueness guard on (campaign, contact).
@@ -150,6 +150,6 @@ The columns are queries, not stored rows. Each card is one **contact** (New lead
 - A converted quote whose invoice is still a draft stays in Accepted, tagged "Invoice drafted". Won counts only issued invoices, so it matches the books.
 - The board follows Data Segregation. On quote and invoice cards, the owner is the document's assignees.
 - A new `decided_at` date on quotes drives Lost and the win rate.
-- A short 7-character opt-out code (`/s/<code>`, about 25 characters) replaces the 55–60-character `/u/` link in texts.
+- A short signed opt-out code (`/s/<id>.<sig>`, about 30 characters, no new table) replaces the 55–60-character `/u/` link in texts.
 - Quote follow-up enrolment is per quote, with at most one active stream per customer.
 - Three small non-additive schema changes are needed. They're listed under SMS, and each needs Ian's go-ahead before it touches the database.
