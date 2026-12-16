@@ -85,22 +85,33 @@ export async function sendMarketingEmails(o: OrgRow, emails: OutgoingEmail[]): P
 export type AudienceType = "all" | "group" | "segment";
 
 /**
+ * The contact ids a group or segment audience narrows to, or null for
+ * everyone. Shared by email and SMS; the caller still applies its own
+ * customer, archive and consent rules. A segment reads the current org
+ * (call inside withOrg).
+ */
+export async function audienceContactIds(orgId: number, type: AudienceType, key: string | null): Promise<number[] | null> {
+  if (type === "group") {
+    const gid = Number(key);
+    if (!gid) throw new Error("Pick a customer group");
+    return (await db.select({ id: contactGroupMemberships.contactId }).from(contactGroupMemberships)
+      .where(and(eq(contactGroupMemberships.orgId, orgId), eq(contactGroupMemberships.groupId, gid)))).map((r) => r.id);
+  }
+  if (type === "segment") {
+    const data = await loadMarketingData(todayISO());
+    const segs = segmentCustomers(data, todayISO());
+    const wanted: SegmentKey[] = key === "win_back" ? WIN_BACK : [key as SegmentKey];
+    return segs.filter((m) => wanted.includes(m.segment)).map((m) => m.contact.id);
+  }
+  return null;
+}
+
+/**
  * Who an email campaign goes to: customers who agreed to marketing and have
  * a usable email, narrowed to a group or a segment. Never opted-out or unknown.
  */
 export async function loadAudience(orgId: number, type: AudienceType, key: string | null): Promise<{ recipients: Recipient[]; excluded: { noConsent: number; noEmail: number } }> {
-  let ids: number[] | null = null;
-  if (type === "group") {
-    const gid = Number(key);
-    if (!gid) throw new Error("Pick a customer group");
-    ids = (await db.select({ id: contactGroupMemberships.contactId }).from(contactGroupMemberships)
-      .where(and(eq(contactGroupMemberships.orgId, orgId), eq(contactGroupMemberships.groupId, gid)))).map((r) => r.id);
-  } else if (type === "segment") {
-    const data = await loadMarketingData(todayISO());
-    const segs = segmentCustomers(data, todayISO());
-    const wanted: SegmentKey[] = key === "win_back" ? WIN_BACK : [key as SegmentKey];
-    ids = segs.filter((m) => wanted.includes(m.segment)).map((m) => m.contact.id);
-  }
+  const ids = await audienceContactIds(orgId, type, key);
   if (ids && ids.length === 0) return { recipients: [], excluded: { noConsent: 0, noEmail: 0 } };
   const rows = await db.select({ id: contacts.id, name: contacts.displayName, email: contacts.email, consent: contacts.marketingConsent })
     .from(contacts)

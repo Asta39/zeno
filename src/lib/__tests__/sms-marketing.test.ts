@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isGsm7, smsParts, worstCase, withOptOut, costLine, OPT_OUT_PLACEHOLDER } from "../sms-marketing";
+import { isGsm7, smsParts, worstCase, withOptOut, costLine, textable, OPT_OUT_PLACEHOLDER } from "../sms-marketing";
 import { signShortOptOut, verifyShortOptOut } from "../unsubscribe-token";
 
 test("smsParts: GSM-7 is 160 in one part, 153 per part after that", () => {
@@ -73,4 +73,45 @@ test("short opt-out codes round-trip and reject tampering", () => {
   assert.equal(verifyShortOptOut("abc", "s"), null);
   assert.equal(verifyShortOptOut("", "s"), null);
   assert.equal(verifyShortOptOut(signShortOptOut(1, "s"), "s"), 1);
+});
+
+const row = (id: number, phone: string | null, consent = "granted", name = `C${id}`) => ({ id, name, phone, consent });
+
+test("textable: Kenyan mobiles are normalised, whatever the spacing or prefix", () => {
+  const r = textable([row(1, "0712 345 678"), row(2, "+254 112 345678"), row(3, "712345678")]);
+  assert.deepEqual(r.recipients, [
+    { contactId: 1, name: "C1", phone: "254712345678" },
+    { contactId: 2, name: "C2", phone: "254112345678" },
+  ]);
+  assert.equal(r.duplicatePhone, 1); // contact 3 has contact 1's number
+  assert.equal(r.optedOut, 0);
+  assert.equal(r.noPhone, 0);
+});
+
+test("textable: landlines, blanks and junk count as no phone", () => {
+  const r = textable([row(1, "020 1234567"), row(2, null), row(3, ""), row(4, "   "), row(5, "07123")]);
+  assert.deepEqual(r.recipients, []);
+  assert.equal(r.noPhone, 5);
+  assert.equal(r.optedOut, 0);
+});
+
+test("textable: only opted_out is skipped; unknown and granted are both texted", () => {
+  const r = textable([row(1, "0711000001", "opted_out"), row(2, "0711000002", "unknown"), row(3, "0711000003", "granted")]);
+  assert.deepEqual(r.recipients.map((x) => x.contactId), [2, 3]);
+  assert.equal(r.optedOut, 1);
+  assert.equal(r.noPhone, 0);
+});
+
+test("textable: an opted-out contact with no phone counts as opted out, not no phone", () => {
+  const r = textable([row(1, null, "opted_out")]);
+  assert.equal(r.optedOut, 1);
+  assert.equal(r.noPhone, 0);
+});
+
+test("textable: two contacts sharing a phone get one text, the lowest id wins", () => {
+  const r = textable([row(9, "+254711000001", "granted", "Later"), row(4, "0711 000 001", "unknown", "Earlier")]);
+  assert.deepEqual(r.recipients, [{ contactId: 4, name: "Earlier", phone: "254711000001" }]);
+  assert.equal(r.duplicatePhone, 1);
+  assert.equal(r.optedOut, 0);
+  assert.equal(r.noPhone, 0);
 });
