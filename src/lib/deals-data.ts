@@ -24,7 +24,11 @@ export interface BoardData {
   quotes: (BoardQuote & {
     attribution: Attribution; tag: Tag; column: Exclude<Column, "leads">; invoiceVisible: boolean; paidPct: number | null;
   })[];
+  /** Only with `filters.contactId`: that customer's quotes that aren't on the
+   *  board today (older wins and losses), so their page shows the full history. */
+  offBoard: (BoardQuote & { attribution: Attribution; invoiceVisible: boolean; paidPct: number | null })[];
   headline: ReturnType<typeof headline>;
+  /** Open deals typed in by hand; with `filters.contactId`, all of that customer's, won and lost included. */
   handDeals: { id: number; title: string; contactName: string | null; stage: string; amountCents: number }[];
   options: { sources: string[]; campaigns: { id: number; name: string }[]; owners: { id: number; name: string }[] };
 }
@@ -36,6 +40,11 @@ const BOARD_STATUSES = ["open", "accepted", "converted", "declined"];
  * contacts. `today` is the Nairobi calendar day (quote dates are Kenyan
  * local dates). Follows Data Segregation exactly like the document lists:
  * a restricted user sees only quotes assigned to them and leads they own.
+ *
+ * With `filters.contactId` the board narrows to that customer, and every one
+ * of their open, accepted, converted and declined quotes is loaded whatever
+ * its age (one customer's quotes are few), so `offBoard` can list the ones
+ * the board's windows leave out.
  */
 export async function loadBoard(filters: BoardFilters, today: string): Promise<BoardData> {
   const access = await getAccess();
@@ -43,6 +52,7 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
   const viewAll = canViewAllData(access);
   // A restricted login with no member row (shouldn't happen) sees nothing.
   const me = access.memberId ?? -1;
+  const contactId = filters.contactId;
 
   return withOrg(async () => {
     const orgId = currentOrgId();
@@ -78,7 +88,8 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
             eq(documents.type, "quote"),
             eq(documents.isTemplate, false),
             inArray(documents.status, BOARD_STATUSES),
-            or(
+            contactId !== undefined ? eq(documents.contactId, contactId) : undefined,
+            contactId !== undefined ? undefined : or(
               inArray(documents.status, ["open", "accepted"]),
               sql`${decidedOn} >= ${decidedCutoff}`,
               and(
@@ -109,6 +120,7 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
             inArray(contacts.kind, ["customer", "both"]),
             eq(contacts.archived, false),
             gte(contacts.createdAt, leadCutoff),
+            contactId !== undefined ? eq(contacts.id, contactId) : undefined,
             viewAll ? undefined : eq(contacts.assignedMemberId, me)
           )
         ),
@@ -122,7 +134,7 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
         .where(
           and(
             eq(deals.orgId, orgId),
-            notInArray(deals.stage, ["won", "lost"]),
+            contactId !== undefined ? eq(deals.contactId, contactId) : notInArray(deals.stage, ["won", "lost"]),
             viewAll ? undefined : eq(contacts.assignedMemberId, me)
           )
         )
@@ -241,14 +253,18 @@ export async function loadBoard(filters: BoardFilters, today: string): Promise<B
 
     const filteredQuotes = allQuotes.filter((q) => matches(q.attribution, q.ownerIds));
     const leads = allLeads.filter((l) => matches(l, l.ownerId === null ? [] : [l.ownerId]));
-    const quotes = filteredQuotes.flatMap((q) => {
+    const quotes: BoardData["quotes"] = [];
+    const offBoard: BoardData["offBoard"] = [];
+    for (const q of filteredQuotes) {
       const placed = quoteColumn(q, today);
-      return placed ? [{ ...q, column: placed.column, tag: placed.tag }] : [];
-    });
+      if (placed) quotes.push({ ...q, column: placed.column, tag: placed.tag });
+      else if (contactId !== undefined) offBoard.push(q);
+    }
 
     return {
       leads,
       quotes,
+      offBoard,
       headline: headline(filteredQuotes, today),
       handDeals: handRows,
       options: {

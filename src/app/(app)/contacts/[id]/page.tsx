@@ -4,7 +4,7 @@ import { requirePerm } from "@/lib/guard";
 import { getOrg } from "@/lib/org";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { db, contacts, documents, activities, deals, payments, portalUsers, customerGroups, contactGroupMemberships, documentAssignments, journalEntries, expenseClaims, bankAccounts, members, marketingCampaigns } from "@/db";
+import { db, contacts, documents, activities, payments, portalUsers, customerGroups, contactGroupMemberships, documentAssignments, journalEntries, expenseClaims, bankAccounts, members, marketingCampaigns } from "@/db";
 import { getAccessCached, canViewAllData } from "@/lib/access";
 import { fmtKES, todayISO, nowISO } from "@/lib/money";
 import { addActivity } from "@/lib/actions";
@@ -19,6 +19,9 @@ import { ReportFilters } from "@/components/ReportFilters";
 import { ClientPortalTab } from "@/components/ClientPortalTab";
 import { ContactOpeningBalanceCard } from "@/components/ContactOpeningBalanceCard";
 import { getStatementOpeningBalance } from "@/lib/statement-opening";
+import { loadBoard, type BoardData } from "@/lib/deals-data";
+import { COLUMN_LABEL, type Tag } from "@/lib/deals-board";
+import { nairobiDateISO } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +44,33 @@ const TABS = [
   { key: "notes", label: "Notes & activity", icon: "clipboard" },
   { key: "portal", label: "Client Portal", icon: "lock" },
 ] as const;
+
+const DEAL_TAG: Record<Exclude<Tag, null>, string> = {
+  invoice_drafted: "invoice drafted",
+  invoice_voided: "invoice voided",
+  expired: "expired",
+  draft_quote: "draft",
+};
+
+/** One row of the contact's Deals tab: where the quote sits on the Deals
+ *  board today, or, for older quotes the board no longer shows, its status. */
+function dealRow(q: BoardData["quotes"][number] | BoardData["offBoard"][number]) {
+  const base = { id: q.id, number: q.number, date: q.date, cents: q.netCents };
+  if ("column" in q) {
+    return {
+      ...base,
+      pill: q.column,
+      label: q.tag ? `${COLUMN_LABEL[q.column]} · ${DEAL_TAG[q.tag]}` : COLUMN_LABEL[q.column],
+      cents: q.column === "won" ? q.invoice!.netCents : q.netCents,
+    };
+  }
+  // Off the board: an open quote is only off it once long expired; a
+  // converted one was invoiced in an earlier month, or its invoice voided.
+  if (q.status === "open") return { ...base, pill: "expired", label: "Expired" };
+  if (q.status === "converted" && q.invoice?.status === "void") return { ...base, pill: "lost", label: "Invoice voided" };
+  if (q.status === "converted" && q.invoice) return { ...base, pill: "converted", label: "Converted to invoice", cents: q.invoice.netCents };
+  return { ...base, pill: q.status, label: undefined };
+}
 
 function docHref(type: string, id: number) {
   const map: Record<string, string> = {
@@ -162,7 +192,14 @@ export default async function ContactDetail({
     .from(activities)
     .where(and(eq(activities.orgId, o.id), eq(activities.contactId, cid)))
     .orderBy(desc(activities.createdAt));
-  const contactDeals = await db.select().from(deals).where(and(eq(deals.orgId, o.id), eq(deals.contactId, cid)));
+  // Deals tab: this customer's quotes as the Deals board reads them (same
+  // Data Segregation), and any deals typed in by hand before that.
+  const dealsBoard = tab === "deals" ? await loadBoard({ contactId: cid }, nairobiDateISO()) : null;
+  const dealRows = dealsBoard
+    ? [...dealsBoard.quotes, ...dealsBoard.offBoard].map(dealRow).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
+    : [];
+  const handDeals = dealsBoard?.handDeals ?? [];
+  const canQuote = !access || access.perms.has("quotes");
   const contactPayments = await db.select().from(payments).where(and(eq(payments.orgId, o.id), eq(payments.contactId, cid), paymentStaffScope));
   const statementPayments = needsFullStatement
     ? await db.select().from(payments).where(and(eq(payments.orgId, o.id), eq(payments.contactId, cid)))
@@ -430,25 +467,61 @@ export default async function ContactDetail({
           {tab === "deals" && (
             <>
               <div className="flex justify-end mb-3">
-                <PrimaryLink href="/pipeline">Open pipeline →</PrimaryLink>
+                <PrimaryLink href="/pipeline">Open Deals →</PrimaryLink>
               </div>
-              {contactDeals.length === 0 ? (
+              {dealRows.length === 0 && handDeals.length === 0 ? (
                 <div className="card px-5 py-10 text-center text-[13px] text-[var(--color-ink-400)]">
-                  No deals with {c.displayName} — add one from the pipeline.
+                  No quotes sent to {c.displayName} yet.
+                  {canQuote && isCustomer && (
+                    <>
+                      {" "}
+                      <Link href={`/sales/quotes/new?contact=${cid}`} className="font-medium text-[var(--color-accent-600)] hover:underline">
+                        Create a quote →
+                      </Link>
+                    </>
+                  )}
                 </div>
               ) : (
-                <TableCard>
-                  <thead className="hairline-b"><tr><Th>Deal</Th><Th>Stage</Th>{showFinancials && <Th right>Value</Th>}</tr></thead>
-                  <tbody>
-                    {contactDeals.map((d) => (
-                      <tr key={d.id} className="hairline-t">
-                        <Td className="font-medium">{d.title}</Td>
-                        <Td><StatusPill status={d.stage} /></Td>
-                        {showFinancials && <Td right>{fmtKES(d.amountCents)}</Td>}
-                      </tr>
-                    ))}
-                  </tbody>
-                </TableCard>
+                <>
+                  {dealRows.length > 0 && (
+                    <TableCard>
+                      <thead className="hairline-b">
+                        <tr><Th>Date</Th><Th>Quote</Th><Th>Stage</Th>{showFinancials && <Th right>Value</Th>}</tr>
+                      </thead>
+                      <tbody>
+                        {dealRows.map((r) => (
+                          <tr key={r.id} className="hairline-t hover:bg-[var(--color-ink-50)]/60">
+                            <Td className="text-[var(--color-ink-400)]">{r.date}</Td>
+                            <Td>
+                              <Link href={`/sales/quotes/${r.id}`} className="font-medium hover:text-[var(--color-accent-600)]">
+                                {r.number}
+                              </Link>
+                            </Td>
+                            <Td><StatusPill status={r.pill} label={r.label} docType="quote" /></Td>
+                            {showFinancials && <Td right>{fmtKES(r.cents)}</Td>}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </TableCard>
+                  )}
+                  {handDeals.length > 0 && (
+                    <div className={dealRows.length > 0 ? "mt-6" : ""}>
+                      <div className="text-[12px] font-medium text-[var(--color-ink-400)] mb-2">Deals added by hand</div>
+                      <TableCard>
+                        <thead className="hairline-b"><tr><Th>Deal</Th><Th>Stage</Th>{showFinancials && <Th right>Value</Th>}</tr></thead>
+                        <tbody>
+                          {handDeals.map((d) => (
+                            <tr key={d.id} className="hairline-t">
+                              <Td className="font-medium">{d.title}</Td>
+                              <Td><StatusPill status={d.stage} /></Td>
+                              {showFinancials && <Td right>{fmtKES(d.amountCents)}</Td>}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </TableCard>
+                    </div>
+                  )}
+                </>
               )}
             </>
           )}

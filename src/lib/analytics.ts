@@ -1,12 +1,15 @@
 import {
   db, documents, documentLines, contacts, items, stockLots,
-  expenseClaims, employees, payrollRuns, payrollRunLineItems, timeShifts, deals,
+  expenseClaims, employees, payrollRuns, payrollRunLineItems, timeShifts,
   accounts, bankTransactions, journalEntries, journalLines,
 } from "@/db";
 import { SYS } from "./coa";
 import { currentOrgId } from "@/lib/org";
 import { and, eq, gte, lte, inArray, sql, desc } from "drizzle-orm";
 import { accountBalances, profitAndLoss, cashFlowStatement, vatReturn, aging } from "./reports";
+import { loadBoard } from "./deals-data";
+import { COLUMN_LABEL, type Column } from "./deals-board";
+import { nairobiDateISO } from "./timezone";
 
 /**
  * Business-owner analytics — all derived from existing ledger/document data,
@@ -363,18 +366,27 @@ export async function timeTrackingHours(weeks = 8) {
 }
 
 /* ---------------- 22 & 23. Pipeline by stage + win rate ---------------- */
+/**
+ * The Deals board's quote columns as they stand today (same rules, windows
+ * and Data Segregation as /pipeline): Quote sent, Accepted, Won (invoiced
+ * this month, at the invoice's amount) and Lost (last 30 days). Win rate is
+ * the board's: quotes decided in the last 90 days.
+ */
 export async function pipelineByStage() {
-  const rows = await db
-    .select({ stage: deals.stage, count: sql<number>`count(*)`, valueCents: sql<number>`coalesce(sum(${deals.amountCents}), 0)` })
-    .from(deals)
-    .where(eq(deals.orgId, currentOrgId()))
-    .groupBy(deals.stage);
-  const order = ["lead", "qualified", "proposal", "negotiation", "won", "lost"];
-  const byStage = new Map(rows.map((r) => [r.stage, { count: Number(r.count), valueCents: Number(r.valueCents) }]));
-  const stages = order.map((s) => ({ stage: s, ...(byStage.get(s) || { count: 0, valueCents: 0 }) }));
-  const won = byStage.get("won")?.count || 0;
-  const lost = byStage.get("lost")?.count || 0;
-  const winRate = won + lost > 0 ? Math.round((won / (won + lost)) * 100) : 0;
+  const board = await loadBoard({}, nairobiDateISO());
+  const order: Exclude<Column, "leads">[] = ["sent", "accepted", "won", "lost"];
+  const stages = order.map((stage) => {
+    const qs = board.quotes.filter((q) => q.column === stage);
+    return {
+      stage,
+      label: COLUMN_LABEL[stage],
+      count: qs.length,
+      valueCents: qs.reduce((s, q) => s + (stage === "won" ? q.invoice!.netCents : q.netCents), 0),
+    };
+  });
+  const won = stages.find((s) => s.stage === "won")!.count;
+  const lost = stages.find((s) => s.stage === "lost")!.count;
+  const winRate = board.headline.winRate === null ? 0 : Math.round(board.headline.winRate * 100);
   return { stages, winRate, won, lost };
 }
 

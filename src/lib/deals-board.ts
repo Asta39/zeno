@@ -10,6 +10,10 @@ export const NUDGE_DAYS = 6,
 
 export type Column = "leads" | "sent" | "accepted" | "won" | "lost";
 
+export const COLUMN_LABEL: Record<Column, string> = {
+  leads: "New leads", sent: "Quote sent", accepted: "Accepted", won: "Won", lost: "Lost",
+};
+
 export interface BoardInvoice { id: number; number: string; status: string; date: string; netCents: number; totalCents: number; paidCents: number }
 
 export interface BoardQuote {
@@ -23,7 +27,8 @@ export interface BoardLead {
 }
 
 export interface Attribution { source: string | null; campaignId: number | null }
-export interface BoardFilters { source?: string; campaignId?: number; ownerId?: number }
+/** `contactId` narrows the board to one customer (their contact page). */
+export interface BoardFilters { source?: string; campaignId?: number; ownerId?: number; contactId?: number }
 export type Tag = "invoice_drafted" | "invoice_voided" | "expired" | "draft_quote" | null;
 
 /** Invoice statuses the reports count as issued. */

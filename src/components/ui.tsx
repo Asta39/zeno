@@ -109,7 +109,8 @@ const creditNotePillLabels: Record<string, string> = {
   overdue: "Available",
 };
 
-export function StatusPill({ status, overdue, docType }: { status: string; overdue?: boolean; docType?: string }) {
+/** `label` replaces the text while keeping the status's colour. */
+export function StatusPill({ status, overdue, docType, label }: { status: string; overdue?: boolean; docType?: string; label?: string }) {
   // A quote's dueDate is its valid-until date: past it, an open quote has
   // expired (nothing is owed), so it never reads as Overdue.
   const late = overdue && (status === "open" || status === "partial");
@@ -121,7 +122,7 @@ export function StatusPill({ status, overdue, docType }: { status: string; overd
         pillStyles[s] ?? pillStyles.draft
       }`}
     >
-      {labels[s] ?? pillLabels[s] ?? s}
+      {label ?? labels[s] ?? pillLabels[s] ?? s}
     </span>
   );
 }
