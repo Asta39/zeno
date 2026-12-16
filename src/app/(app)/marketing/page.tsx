@@ -31,7 +31,7 @@ export default async function MarketingOverviewPage() {
   const segCount = (k: string) => segments.filter((m) => m.segment === k).length;
   const winBack = segments.filter((m) => WIN_BACK.includes(m.segment)).length;
 
-  const results = campaignResults(data, links.promoCampaign, links.smsToCampaign);
+  const results = campaignResults(data, links.promoCampaign, links.smsToCampaign, today);
   const running = links.campaigns.filter((c) => c.status === "active").slice(0, 6);
 
   const mine = access.memberId ? data.contacts.filter((c) => c.assignedMemberId === access.memberId) : data.contacts;

@@ -17,8 +17,9 @@ const STATUS_STYLE: Record<string, string> = {
 
 export default async function CampaignsPage() {
   const { money } = await marketingAccess();
-  const { data, links } = await withOrg(async () => ({ data: await loadMarketingData(todayISO()), links: await campaignLinks() }));
-  const results = campaignResults(data, links.promoCampaign, links.smsToCampaign);
+  const today = todayISO();
+  const { data, links } = await withOrg(async () => ({ data: await loadMarketingData(today), links: await campaignLinks() }));
+  const results = campaignResults(data, links.promoCampaign, links.smsToCampaign, today);
   const order = { active: 0, planned: 1, done: 2 } as Record<string, number>;
   const list = [...links.campaigns].sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3) || b.id - a.id);
 

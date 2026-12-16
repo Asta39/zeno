@@ -321,7 +321,7 @@ test("validateSteps keeps messages in day order with what each channel needs", (
 // ── Channels and snapshot ───────────────────────────────────────────────────
 
 function data(extra: Partial<MarketingData>): MarketingData {
-  return { contacts: [], invoices: [], firstInvoice: new Map(), spendByDay: [], spendDocs: [], sms: [], clicks: [], formSignups: [], posts: [], followers: [], sends: [], ...extra };
+  return { contacts: [], invoices: [], firstInvoice: new Map(), spendByDay: [], spendDocs: [], sms: [], clicks: [], formSignups: [], posts: [], followers: [], sends: [], quotes: [], ...extra };
 }
 const post = (id: number, platform: string, postedAt: string, reach: number | null, likes: number | null): MkPost =>
   ({ id, platform, postedAt, format: "post", paid: false, reach, impressions: null, views: null, likes, comments: 0, shares: 0, saves: 0, linkClicks: null, leads: null });

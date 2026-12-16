@@ -57,13 +57,16 @@ export default async function ChannelsPage(props: { searchParams: Promise<{ days
         <div className="card p-8 text-center text-[13px] text-[var(--color-ink-500)]">Nothing in this period yet. Leads, sales, posts and link clicks show here as they come in.</div>
       ) : (
         <div className="card overflow-x-auto mb-3">
-          <table className="w-full min-w-[1080px] text-[13px]">
+          <table className="w-full min-w-[1320px] text-[13px]">
             <thead>
               <tr className="text-[11.5px] text-[var(--color-ink-500)]">
                 <th className="font-semibold px-4 py-3 text-left">Channel</th>
                 <th className={th}>New leads</th>
                 <th className={th}>New customers</th>
                 <th className={th}>Lead → customer</th>
+                <th className={th}>Quotes sent</th>
+                {money && <th className={th}>Open quotes</th>}
+                {money && <th className={th}>Won from quotes</th>}
                 {money && <th className={th}>Their sales</th>}
                 {money && <th className={th}>Spend</th>}
                 {money && <th className={th}>Cost per customer</th>}
@@ -82,6 +85,9 @@ export default async function ChannelsPage(props: { searchParams: Promise<{ days
                   <td className="px-3 py-3 text-right tnum">{num(r.leads)}</td>
                   <td className="px-3 py-3 text-right tnum">{num(r.newCustomers)}</td>
                   <td className="px-3 py-3 text-right tnum">{pct(r.conversion)}</td>
+                  <td className="px-3 py-3 text-right tnum">{num(r.quotesSent)}</td>
+                  {money && <td className="px-3 py-3 text-right tnum">{r.openQuoteCents ? fmtMoney(r.openQuoteCents) : "—"}</td>}
+                  {money && <td className="px-3 py-3 text-right tnum">{r.wonFromQuotesCents ? fmtMoney(r.wonFromQuotesCents) : "—"}</td>}
                   {money && <td className="px-3 py-3 text-right tnum">{r.revenueCents ? fmtMoney(r.revenueCents) : "—"}</td>}
                   {money && <td className="px-3 py-3 text-right tnum">{r.spendCents ? fmtMoney(r.spendCents) : "—"}</td>}
                   {money && <td className="px-3 py-3 text-right tnum">{r.costPerCustomerCents ? fmtMoney(r.costPerCustomerCents) : "—"}</td>}
@@ -98,14 +104,14 @@ export default async function ChannelsPage(props: { searchParams: Promise<{ days
         </div>
       )}
       <div className="text-[11.5px] text-[var(--color-ink-400)] mb-7 space-y-1">
-        <p>A customer's channel is their “How did they hear about us?” answer. Sales are all their invoices in the period, net of VAT.{money && " Spend is bills and expenses tagged to a campaign, counted under the campaign's main channel."}</p>
+        <p>A customer's channel is their “How did they hear about us?” answer. Sales are all their invoices in the period, net of VAT. Quotes sent are their quotes dated in the period, drafts left out.{money && " Open quotes are those still waiting for an answer today, and won from quotes is invoices made from quotes in the period, both net of VAT. Spend is bills and expenses tagged to a campaign, counted under the campaign's main channel."}</p>
         {unrecorded && unrecorded.leads > 0 && <p>{unrecorded.leads} new {unrecorded.leads === 1 ? "lead has" : "leads have"} no source. Lead forms and tracked links fill it in for you.</p>}
       </div>
 
       <h2 className="text-[14px] font-semibold mb-3">Messages and sign-ups</h2>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-7">
         <Tile label="Marketing emails" value={snap.emailsSent.toLocaleString("en-KE")} />
-        <Tile label="Automatic follow-ups" value={snap.followUpsSent.toLocaleString("en-KE")} />
+        <Tile label="Follow-ups" value={snap.followUpsSent.toLocaleString("en-KE")} />
         <Tile label="Campaign SMS" value={snap.smsAttempted.toLocaleString("en-KE")} sub={snap.smsAttempted ? <span className="text-[12px] text-[var(--color-ink-500)]">{pct(snap.smsDelivered / snap.smsAttempted)} accepted</span> : undefined} />
         <Tile label="Form sign-ups" value={snap.formSignups.toLocaleString("en-KE")} sub={<span className="text-[12px] text-[var(--color-ink-500)]">{snap.formNewLeads} new contacts</span>} />
       </div>

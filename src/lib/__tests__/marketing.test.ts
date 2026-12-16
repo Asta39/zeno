@@ -28,7 +28,7 @@ function build(contacts: MkContact[], invoices: MkInvoice[], extra: Partial<Mark
   const sorted = [...invoices].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id));
   const firstInvoice = new Map<number, string>();
   for (const i of sorted) if (i.contactId && !firstInvoice.has(i.contactId)) firstInvoice.set(i.contactId, i.date);
-  return { contacts, invoices: sorted, firstInvoice, spendByDay: [], spendDocs: [], sms: [], clicks: [], formSignups: [], posts: [], followers: [], sends: [], ...extra };
+  return { contacts, invoices: sorted, firstInvoice, spendByDay: [], spendDocs: [], sms: [], clicks: [], formSignups: [], posts: [], followers: [], sends: [], quotes: [], ...extra };
 }
 
 test("normalizeSource maps the spellings people actually type", () => {
@@ -151,7 +151,7 @@ test("each invoice credits one campaign: its own tag beats the customer's first 
       sms: [{ date: "2026-11-01", ok: true, smsCampaignId: 99 }, { date: "2026-11-01", ok: false, smsCampaignId: 99 }],
     },
   );
-  const r = campaignResults(data, new Map([[7, 20]]), new Map([[99, 10]]));
+  const r = campaignResults(data, new Map([[7, 20]]), new Map([[99, 10]]), "2026-11-30");
   assert.deepEqual(
     { leads: r.get(10)!.leads, won: r.get(10)!.customersWon, rev: r.get(10)!.revenueCents, sms: r.get(10)!.smsSent },
     { leads: 2, won: 1, rev: 1_000, sms: 1 },

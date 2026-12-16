@@ -3,7 +3,7 @@
  * what it brought in and what it cost, side by side. Pure.
  */
 import { LEAD_SOURCES, type LeadSource } from "./marketing";
-import { PLATFORM_SOURCE, netFollowerGrowth, type MarketingData } from "./marketing-data";
+import { PLATFORM_SOURCE, addQuoteFigures, netFollowerGrowth, type MarketingData } from "./marketing-data";
 import { engagements, hasMetrics } from "./social";
 import type { Range } from "./kpis";
 
@@ -24,6 +24,12 @@ export interface ChannelRow {
   reach: number;
   engagementRate: number | null;
   followerGrowth: number | null;
+  /** Quotes dated in the period that went beyond a draft, for this source's customers. */
+  quotesSent: number;
+  /** Value of their quotes still in "Quote sent" on the period's last day. */
+  openQuoteCents: number;
+  /** Issued invoices made from their quotes, dated in the period. */
+  wonFromQuotesCents: number;
 }
 
 const inRange = (d: string, r: Range) => d >= r.from && d <= r.to;
@@ -35,7 +41,8 @@ export function channelReport(data: MarketingData, range: Range, campaignChannel
     const key = s ?? "Not recorded";
     let r = rows.get(key);
     if (!r) {
-      r = { source: key, leads: 0, newCustomers: 0, conversion: null, revenueCents: 0, spendCents: 0, costPerCustomerCents: null, clicks: 0, formSignups: 0, posts: 0, reach: 0, engagementRate: null, followerGrowth: null };
+      r = { source: key, leads: 0, newCustomers: 0, conversion: null, revenueCents: 0, spendCents: 0, costPerCustomerCents: null, clicks: 0, formSignups: 0, posts: 0, reach: 0, engagementRate: null, followerGrowth: null,
+        quotesSent: 0, openQuoteCents: 0, wonFromQuotesCents: 0 };
       rows.set(key, r);
     }
     return r;
@@ -85,12 +92,14 @@ export function channelReport(data: MarketingData, range: Range, campaignChannel
     r.followerGrowth = (r.followerGrowth ?? 0) + g;
   }
 
+  addQuoteFigures(data.quotes, data.contacts, range, (a) => row(a.source));
+
   for (const r of rows.values()) {
     r.conversion = r.leads ? (converted.get(r.source) ?? 0) / r.leads : null;
     r.costPerCustomerCents = r.spendCents && r.newCustomers ? Math.round(r.spendCents / r.newCustomers) : null;
   }
   const order = (s: ChannelRow["source"]) => (s === "Not recorded" ? 1e9 : s === "Other" ? 1e8 : 0);
   return [...rows.values()]
-    .filter((r) => r.leads || r.newCustomers || r.revenueCents || r.spendCents || r.clicks || r.formSignups || r.posts || r.followerGrowth)
+    .filter((r) => r.leads || r.newCustomers || r.revenueCents || r.spendCents || r.clicks || r.formSignups || r.posts || r.followerGrowth || r.quotesSent || r.openQuoteCents || r.wonFromQuotesCents)
     .sort((a, b) => order(a.source) - order(b.source) || b.newCustomers - a.newCustomers || b.leads - a.leads || b.revenueCents - a.revenueCents);
 }

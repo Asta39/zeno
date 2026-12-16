@@ -1,7 +1,8 @@
 import { db, accounts, journalEntries, journalLines, documents, contacts, campaigns, campaignRecipients, marketingCampaigns, promoCodes, trackedLinks, trackedLinkClicks, leadFormSubmissions, socialPosts, socialAccounts, socialFollowerCounts, marketingSends } from "@/db";
 import { currentOrgId } from "@/lib/org";
-import { and, eq, inArray, isNotNull, lte, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { addDays, daysBetween, monthRanges, type KpiDef, type Range } from "./kpis";
+import { attribution, quoteColumn, type BoardQuote } from "./deals-board";
 import { MARKETING_ACCOUNT_CODE, normalizeSource, type LeadSource } from "./marketing";
 import { engagements, hasMetrics } from "./social";
 
@@ -43,6 +44,19 @@ export interface MkInvoice {
   promoCodeId: number | null;
 }
 
+/** A quote (templates excluded). Amounts are the KES ex-VAT subtotalCents. */
+export interface MkQuote {
+  id: number;
+  contactId: number;
+  date: string;
+  status: string;
+  netCents: number;
+  campaignId: number | null;
+  validUntil: string | null;
+  /** The most recent invoice made from it, if any. */
+  invoice: { status: string; date: string; netCents: number } | null;
+}
+
 export interface MkSpendDoc {
   id: number;
   type: string;
@@ -74,8 +88,12 @@ export interface MarketingData {
   posts: MkPost[];
   /** Follower counts per social account. */
   followers: { accountId: number; platform: string; date: string; followers: number }[];
-  /** Marketing emails and follow-up messages (not skipped ones). */
+  /** Marketing emails and follow-up messages (not skipped ones). Sequence
+   *  steps and quote follow-ups are "followup"; SMS-campaign sends are left
+   *  out, as `sms` counts them. */
   sends: { date: string; channel: string; kind: "campaign" | "followup"; ok: boolean }[];
+  /** Quotes dated up to `to`, drafts included, oldest first. */
+  quotes: MkQuote[];
 }
 
 export interface MkPost {
@@ -145,7 +163,7 @@ export async function loadMarketingData(to: string): Promise<MarketingData> {
       .where(eq(campaigns.orgId, orgId)),
   ]);
 
-  const [clickRows, signupRows, postRows, followerRows, sendRows] = await Promise.all([
+  const [clickRows, signupRows, postRows, followerRows, sendRows, quoteRows, quoteInvoiceRows] = await Promise.all([
     db.select({ date: sql<string>`substr(${trackedLinkClicks.at}, 1, 10)`, linkId: trackedLinkClicks.linkId, source: trackedLinks.source, n: sql<number>`count(*)::int` })
       .from(trackedLinkClicks).innerJoin(trackedLinks, eq(trackedLinks.id, trackedLinkClicks.linkId))
       .where(and(eq(trackedLinkClicks.orgId, orgId), lte(trackedLinkClicks.at, `${to}T23:59:59`)))
@@ -163,15 +181,34 @@ export async function loadMarketingData(to: string): Promise<MarketingData> {
     db.select({ accountId: socialFollowerCounts.accountId, platform: socialAccounts.platform, date: socialFollowerCounts.date, followers: socialFollowerCounts.followers })
       .from(socialFollowerCounts).innerJoin(socialAccounts, eq(socialAccounts.id, socialFollowerCounts.accountId))
       .where(and(eq(socialFollowerCounts.orgId, orgId), lte(socialFollowerCounts.date, to))),
-    db.select({ date: sql<string>`substr(${marketingSends.sentAt}, 1, 10)`, channel: marketingSends.channel, followup: sql<boolean>`${marketingSends.sequenceStepId} is not null`, status: marketingSends.status, n: sql<number>`count(*)::int` })
+    db.select({ date: sql<string>`substr(${marketingSends.sentAt}, 1, 10)`, channel: marketingSends.channel, followup: sql<boolean>`(${marketingSends.sequenceStepId} is not null or ${marketingSends.quoteId} is not null)`, status: marketingSends.status, n: sql<number>`count(*)::int` })
       .from(marketingSends)
-      .where(and(eq(marketingSends.orgId, orgId), lte(marketingSends.sentAt, `${to}T23:59:59`), inArray(marketingSends.status, ["sent", "failed"])))
-      .groupBy(sql`substr(${marketingSends.sentAt}, 1, 10)`, marketingSends.channel, sql`${marketingSends.sequenceStepId} is not null`, marketingSends.status),
+      .where(and(eq(marketingSends.orgId, orgId), lte(marketingSends.sentAt, `${to}T23:59:59`), inArray(marketingSends.status, ["sent", "failed"]),
+        // SMS-campaign texts are counted in `sms`.
+        isNull(marketingSends.smsCampaignId)))
+      .groupBy(sql`substr(${marketingSends.sentAt}, 1, 10)`, marketingSends.channel, sql`(${marketingSends.sequenceStepId} is not null or ${marketingSends.quoteId} is not null)`, marketingSends.status),
+    db.select({
+        id: documents.id, contactId: documents.contactId, date: documents.date, status: documents.status,
+        netCents: documents.subtotalCents, campaignId: documents.marketingCampaignId, validUntil: documents.dueDate,
+      })
+      .from(documents)
+      .where(and(eq(documents.orgId, orgId), eq(documents.type, "quote"), eq(documents.isTemplate, false), lte(documents.date, to)))
+      .orderBy(documents.date, documents.id),
+    // Invoices made from a quote, newest first so the first per quote wins (as on the Deals board).
+    db.select({ sourceDocId: documents.sourceDocId, status: documents.status, date: documents.date, netCents: documents.subtotalCents })
+      .from(documents)
+      .where(and(eq(documents.orgId, orgId), eq(documents.type, "invoice"), eq(documents.isTemplate, false), isNotNull(documents.sourceDocId)))
+      .orderBy(desc(documents.id)),
   ]);
 
   const invoices: MkInvoice[] = invoiceRows.map((r) => ({ ...r, netCents: Number(r.netCents) }));
   const firstInvoice = new Map<number, string>();
   for (const inv of invoices) if (inv.contactId && !firstInvoice.has(inv.contactId)) firstInvoice.set(inv.contactId, inv.date);
+  const invoiceByQuote = new Map<number, MkQuote["invoice"]>();
+  for (const r of quoteInvoiceRows) {
+    if (r.sourceDocId === null || invoiceByQuote.has(r.sourceDocId)) continue;
+    invoiceByQuote.set(r.sourceDocId, { status: r.status, date: r.date, netCents: Number(r.netCents) });
+  }
 
   return {
     contacts: contactRows.map((c) => ({ ...c, createdAt: c.createdAt.slice(0, 10), source: normalizeSource(c.source) })),
@@ -187,6 +224,7 @@ export async function loadMarketingData(to: string): Promise<MarketingData> {
     posts: postRows.map((r) => ({ ...r, postedAt: r.postedAt! })),
     followers: followerRows,
     sends: sendRows.flatMap((r) => Array.from({ length: Number(r.n) }, () => ({ date: r.date, channel: r.channel, kind: r.followup ? "followup" as const : "campaign" as const, ok: r.status === "sent" }))),
+    quotes: quoteRows.map((r) => ({ ...r, contactId: r.contactId ?? 0, netCents: Number(r.netCents), invoice: invoiceByQuote.get(r.id) ?? null })),
   };
 }
 
@@ -406,7 +444,7 @@ export const MARKETING_KPIS: MDef[] = [
 
   // Messaging
   { key: "emails-sent", group: "Messaging", name: "Marketing emails sent", formula: "Email campaign messages accepted by the mail service", unit: "count", upIsGood: null, value: (s) => s.emailsSent },
-  { key: "follow-ups-sent", group: "Messaging", name: "Follow-up messages sent", formula: "Automatic follow-up emails and SMS sent", unit: "count", upIsGood: null, value: (s) => s.followUpsSent },
+  { key: "follow-ups-sent", group: "Messaging", name: "Follow-up messages sent", formula: "Follow-up sequence emails and SMS, plus quote follow-up texts, sent", unit: "count", upIsGood: null, value: (s) => s.followUpsSent },
   { key: "sms-sent", group: "Messaging", name: "Campaign SMS sent", formula: "Bulk-SMS messages attempted in the period", unit: "count", upIsGood: null, value: (s) => s.smsAttempted },
   { key: "sms-delivery", group: "Messaging", name: "SMS delivery rate", formula: "Accepted by the SMS provider ÷ attempted × 100", unit: "pct", upIsGood: true, value: (s) => pct(div(s.smsDelivered, s.smsAttempted)) },
 ];
@@ -479,9 +517,73 @@ export function segmentCustomers(data: MarketingData, asOf: string): SegmentMemb
   return out;
 }
 
+// ── Quotes ──────────────────────────────────────────────────────────────────
+
+export interface QuoteFigures {
+  /** Quotes dated in the range that went beyond a draft. */
+  quotesSent: number;
+  /** The Deals board's "Quote sent" column as of the range's last day. */
+  openQuoteCents: number;
+  /** Issued invoices made from quotes, dated in the range (net of VAT). */
+  wonFromQuotesCents: number;
+}
+
+/** Invoice statuses that count as issued (as on the Deals board). */
+const ISSUED_INVOICE = new Set(["open", "partial", "paid", "closed"]);
+
+/** The Deals board's view of a quote, for its column and attribution rules. */
+function asBoardQuote(q: MkQuote): BoardQuote {
+  return {
+    id: q.id, number: "", contactId: q.contactId, contactName: "", date: q.date, validUntil: q.validUntil, status: q.status,
+    decidedAt: null, netCents: q.netCents, campaignId: q.campaignId, ownerIds: [],
+    invoice: q.invoice && { id: 0, number: "", status: q.invoice.status, date: q.invoice.date, netCents: q.invoice.netCents, totalCents: 0, paidCents: 0 },
+  };
+}
+
+/** What one quote adds to a channel's or campaign's quote figures. */
+function quoteFigures(q: MkQuote, range: Range): QuoteFigures {
+  const sent = q.status !== "draft" && inRange(q.date, range);
+  const open = q.date <= range.to && quoteColumn(asBoardQuote(q), range.to)?.column === "sent";
+  const won = q.invoice !== null && ISSUED_INVOICE.has(q.invoice.status) && inRange(q.invoice.date, range);
+  return { quotesSent: sent ? 1 : 0, openQuoteCents: open ? q.netCents : 0, wonFromQuotesCents: won ? q.invoice!.netCents : 0 };
+}
+
+function addFigures(into: QuoteFigures, add: QuoteFigures) {
+  into.quotesSent += add.quotesSent;
+  into.openQuoteCents += add.openQuoteCents;
+  into.wonFromQuotesCents += add.wonFromQuotesCents;
+}
+
+/** Quote figures for a set of quotes over a range. */
+export function quoteResults(quotes: MkQuote[], range: Range): QuoteFigures {
+  const out: QuoteFigures = { quotesSent: 0, openQuoteCents: 0, wonFromQuotesCents: 0 };
+  for (const q of quotes) addFigures(out, quoteFigures(q, range));
+  return out;
+}
+
+/**
+ * Adds each quote's figures to the row `key` picks for it. The channel is
+ * always the customer's source; the campaign is the quote's own, else the
+ * customer's (the Deals board's attribution).
+ */
+export function addQuoteFigures(
+  quotes: MkQuote[], contacts: MkContact[], range: Range,
+  key: (a: { source: LeadSource | null; campaignId: number | null }) => QuoteFigures | null,
+) {
+  const byId = new Map(contacts.map((c) => [c.id, c]));
+  for (const q of quotes) {
+    const f = quoteFigures(q, range);
+    if (!f.quotesSent && !f.openQuoteCents && !f.wonFromQuotesCents) continue;
+    const c = byId.get(q.contactId);
+    const a = attribution(asBoardQuote(q), { source: c?.source ?? null, campaignId: c?.campaignId ?? null });
+    const row = key({ source: (a.source as LeadSource | null), campaignId: a.campaignId });
+    if (row) addFigures(row, f);
+  }
+}
+
 // ── Campaign results ────────────────────────────────────────────────────────
 
-export interface CampaignResult {
+export interface CampaignResult extends QuoteFigures {
   campaignId: number;
   leads: number;
   /** Leads credited to the campaign who have bought since. */
@@ -495,12 +597,20 @@ export interface CampaignResult {
   smsSent: number;
 }
 
-/** Results for every campaign in one pass. `promoCampaign` maps promo code id → its campaign. */
-export function campaignResults(data: MarketingData, promoCampaign: Map<number, number | null>, smsToCampaign: Map<number, number | null>): Map<number, CampaignResult> {
+/**
+ * Results for every campaign in one pass, all time up to `asOf` (the day the
+ * data was loaded to). `promoCampaign` maps promo code id → its campaign.
+ */
+export function campaignResults(
+  data: MarketingData, promoCampaign: Map<number, number | null>, smsToCampaign: Map<number, number | null>, asOf: string,
+): Map<number, CampaignResult> {
   const out = new Map<number, CampaignResult>();
   const get = (id: number) => {
     let r = out.get(id);
-    if (!r) out.set(id, (r = { campaignId: id, leads: 0, customersWon: 0, spendCents: 0, revenueCents: 0, revenueFromLeadsCents: 0, revenueFromTagsCents: 0, attributedInvoices: 0, smsSent: 0 }));
+    if (!r) out.set(id, (r = {
+      campaignId: id, leads: 0, customersWon: 0, spendCents: 0, revenueCents: 0, revenueFromLeadsCents: 0, revenueFromTagsCents: 0, attributedInvoices: 0, smsSent: 0,
+      quotesSent: 0, openQuoteCents: 0, wonFromQuotesCents: 0,
+    }));
     return r;
   };
   const leadCampaign = new Map<number, number>();
@@ -528,6 +638,7 @@ export function campaignResults(data: MarketingData, promoCampaign: Map<number, 
     const mc = smsToCampaign.get(s.smsCampaignId);
     if (mc && s.ok) get(mc).smsSent++;
   }
+  addQuoteFigures(data.quotes, data.contacts, { from: "0000-01-01", to: asOf }, (a) => (a.campaignId ? get(a.campaignId) : null));
   return out;
 }
 
