@@ -126,22 +126,6 @@ export async function quoteFollowUpDefaultsMany(
   }
 }
 
-/** The follow-up text for a quote with no reply, filled in, and whether it can be sent. */
-export async function quoteFollowUpDefaults(
-  quoteId: number
-): Promise<{ error?: undefined; text: string; to: string | null; reason: string | null } | { error: string }> {
-  try {
-    return await withOrg(async () => {
-      const access = requirePipeline(await getAccess());
-      const d = (await defaultsFor(access, [quoteId]))[quoteId];
-      if (!d) throw new Error("Quote not found");
-      return d;
-    });
-  } catch (e) {
-    return fail(e, "Could not load the follow-up");
-  }
-}
-
 const shortDate = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const daysFrom = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
