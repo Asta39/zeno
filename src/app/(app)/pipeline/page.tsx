@@ -9,7 +9,9 @@ import { loadBoard, NO_SOURCE, type BoardData } from "@/lib/deals-data";
 import { needsNudge, type Tag } from "@/lib/deals-board";
 import { PageHeader } from "@/components/ui";
 import { Tile } from "../marketing/shared";
+import { quoteFollowUpDefaults } from "@/lib/deal-actions";
 import { BoardFilters } from "./BoardFilters";
+import { FollowUpButton } from "./FollowUpButton";
 
 export const dynamic = "force-dynamic";
 
@@ -98,6 +100,12 @@ export default async function PipelinePage(props: { searchParams: Promise<{ [key
   // Quote sent: longest waiting first. Everything else: newest first.
   const sent = inColumn("sent").sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
   const byNewest = (a: Quote, b: Quote) => b.date.localeCompare(a.date) || b.id - a.id;
+  // The prefilled follow-up, and why it can't go, for each quote with no reply.
+  const followUps = new Map(
+    await Promise.all(
+      sent.filter((q) => needsNudge(q, today) !== null).map(async (q) => [q.id, await quoteFollowUpDefaults(q.id)] as const)
+    )
+  );
   const accepted = inColumn("accepted").sort(byNewest);
   const won = inColumn("won").sort((a, b) => b.invoice!.date.localeCompare(a.invoice!.date) || b.id - a.id);
   const lost = inColumn("lost").sort(byNewest);
@@ -157,6 +165,7 @@ export default async function PipelinePage(props: { searchParams: Promise<{ [key
       empty: "Issued quotes waiting on the customer show here.",
       body: sent.map((q) => {
         const nudge = needsNudge(q, today);
+        const f = followUps.get(q.id);
         return (
           <div key={q.id} className={card}>
             <Link href={`/sales/quotes/${q.id}`} className="font-medium leading-tight hover:text-[var(--color-accent-600)]">{q.contactName}</Link>
@@ -167,12 +176,13 @@ export default async function PipelinePage(props: { searchParams: Promise<{ [key
             <Amount cents={q.netCents} />
             <Attribution {...q.attribution} />
             {nudge !== null && (
-              <div className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-[11px] text-amber-700 flex items-center justify-between gap-2">
-                <span>No reply in {nudge} days</span>
-                <button type="button" disabled title="Coming soon" className="font-semibold opacity-50 cursor-not-allowed">
-                  Send follow-up
-                </button>
-              </div>
+              <FollowUpButton
+                quoteId={q.id}
+                days={nudge}
+                text={f && f.error === undefined ? f.text : ""}
+                to={f && f.error === undefined ? f.to : null}
+                reason={!f ? "Couldn't load the follow-up" : f.error !== undefined ? f.error : f.reason}
+              />
             )}
           </div>
         );
