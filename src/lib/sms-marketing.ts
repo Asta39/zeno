@@ -138,3 +138,26 @@ export function campaignStatusAfterBatch(c: SmsRecipientCounts): "sending" | "se
   if (c.sent === 0 && c.failed > 0) return "failed";
   return "sent";
 }
+
+/** Stands in for a name that would make one person's text too long or UCS-2. */
+const FALLBACK_NAME = "there";
+
+/**
+ * One person's text: the template merged with their name, plus their opt-out
+ * line. If their name pushes it past MAX_SMS_PARTS, or turns a GSM-7 text
+ * into UCS-2 (O’Brien, Zoë: each part then holds far fewer characters), the
+ * name becomes "there". Still too long after that → an error, never a send.
+ */
+export function renderForRecipient(
+  template: string,
+  v: { name: string; business: string; promoCode: string | null; link: string },
+): { text: string } | { error: string } {
+  const render = (name: string) => withOptOut(applyMerge(template, { name, business: v.business, promoCode: v.promoCode }), v.link);
+  const templateGsm = isGsm7(withOptOut(worstCase(template, v), v.link));
+  const fits = (text: string) => smsParts(text) <= MAX_SMS_PARTS && (!templateGsm || isGsm7(text));
+  const text = render(v.name);
+  if (fits(text)) return { text };
+  const plain = render(FALLBACK_NAME);
+  if (smsParts(plain) <= MAX_SMS_PARTS) return { text: plain };
+  return { error: "Message too long for this contact" };
+}

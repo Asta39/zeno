@@ -10,6 +10,9 @@ export interface SmsResult {
   ok: boolean;
   providerRef?: string;
   error?: string;
+  /** The request timed out or was aborted after it may have reached the
+   *  provider, so the text may have been delivered. Never retry these. */
+  uncertain?: boolean;
 }
 
 export interface SmsProviderConfig {

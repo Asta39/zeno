@@ -43,6 +43,9 @@ export async function sendViaAdvanta(
     }
     return { ok: false, error: `Advanta error (${res.status}): ${first?.["response-description"] || text.slice(0, 200)}` };
   } catch (e: any) {
-    return { ok: false, error: e.message || "Advanta request failed" };
+    // AbortSignal.timeout rejects with a DOMException named "TimeoutError"
+    // ("AbortError" for a plain abort): Advanta may already have the request.
+    const uncertain = e?.name === "TimeoutError" || e?.name === "AbortError";
+    return { ok: false, error: e.message || "Advanta request failed", ...(uncertain ? { uncertain } : {}) };
   }
 }

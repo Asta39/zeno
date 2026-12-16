@@ -12,7 +12,7 @@
  * send it again: a row stuck in `sending` for 5 minutes becomes `unknown`
  * and is never retried.
  */
-import { db, campaigns, campaignRecipients, customerGroups, marketingCampaigns, marketingSends, promoCodes, smsSettings } from "@/db";
+import { db, campaigns, campaignRecipients, contacts, customerGroups, marketingCampaigns, marketingSends, promoCodes, smsSettings } from "@/db";
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { withOrg, currentOrgId, getOrg } from "@/lib/org";
@@ -21,15 +21,15 @@ import { assertNotDemoGuest } from "@/lib/demo";
 import { logAudit } from "@/lib/audit";
 import { nowISO } from "@/lib/money";
 import { getUser } from "@/lib/supabase/server";
-import { applyMerge, unfilledFields } from "@/lib/email-marketing";
+import { unfilledFields } from "@/lib/email-marketing";
 import { SEGMENTS } from "@/lib/marketing-data";
 import { unsubscribeSecret } from "@/lib/marketing-mailer";
 import { appOrigin } from "@/lib/receipts/tokens";
 import { getOrgSmsConfig, sendSms, normalizeKePhone, type SmsResult } from "@/lib/sms";
-import { loadSmsAudience, type SmsAudienceType } from "@/lib/sms-audience";
+import { loadSmsAudience, optedOutPhones, type SmsAudienceType } from "@/lib/sms-audience";
 import { signShortOptOut } from "@/lib/unsubscribe-token";
 import {
-  smsParts, worstCase, withOptOut, campaignStatusAfterBatch,
+  smsParts, worstCase, withOptOut, campaignStatusAfterBatch, renderForRecipient,
   SMS_BATCH, MAX_SMS_PARTS, type SmsRecipientCounts,
 } from "@/lib/sms-marketing";
 
@@ -224,8 +224,10 @@ export async function sendTestSmsAction(input: SmsCampaignInput, to: string): Pr
       const cfg = await getOrgSmsConfig(currentOrgId());
       if (!cfg) throw new Error(NOT_SET_UP);
       const { values, promoCode, business } = await validate(input);
-      const text = withOptOut(applyMerge(values.message, { name: a.memberName || "Test", business, promoCode }), sampleLink(await optOutHost()));
-      const res = await sendSms(cfg, phone, text);
+      // Rendered exactly as a real recipient's text would be.
+      const rendered = renderForRecipient(values.message, { name: a.memberName || "Test", business, promoCode, link: sampleLink(await optOutHost()) });
+      if ("error" in rendered) throw new Error(rendered.error);
+      const res = await sendSms(cfg, phone, rendered.text);
       if (!res.ok) throw new Error(`The test didn't send: ${res.error ?? "unknown error"}`);
       return { to: phone };
     });
@@ -336,33 +338,62 @@ export async function sendSmsBatchAction(id: number): Promise<Result<{
         claimed = rows.length;
 
         if (rows.length) {
-          // 3. Send them in parallel, each with its own opt-out link.
-          const outcomes = await Promise.all(rows.map(async (r): Promise<SmsResult> => {
-            const text = withOptOut(
-              applyMerge(c.message, { name: r.contact_name ?? "", business, promoCode }),
-              `${host}/s/${signShortOptOut(r.contact_id, secret)}`,
-            );
+          // 3. Recheck consent now: someone may have opted out (or been
+          //    archived) since the send started. Their rows fail unsent.
+          const [current, blocked] = await Promise.all([
+            db.select({ id: contacts.id, consent: contacts.marketingConsent, archived: contacts.archived }).from(contacts)
+              .where(and(eq(contacts.orgId, orgId), inArray(contacts.id, rows.map((r) => r.contact_id)))),
+            optedOutPhones(orgId),
+          ]);
+          const byId = new Map(current.map((x) => [x.id, x]));
+
+          // 4. Render each text (falling back to "there" when a name would
+          //    make it too long or UCS-2), then send in parallel.
+          type Outcome = { status: "sent" | "failed" | "unknown"; error: string | null; providerId: string | null; attempted: boolean };
+          const outcomes = await Promise.all(rows.map(async (r): Promise<Outcome> => {
+            const now = byId.get(r.contact_id);
+            if (!now || now.archived) return { status: "failed", error: "Contact removed before sending", providerId: null, attempted: false };
+            if (now.consent === "opted_out" || blocked.has(r.phone)) return { status: "failed", error: "Opted out before sending", providerId: null, attempted: false };
+            const rendered = renderForRecipient(c.message, {
+              name: r.contact_name ?? "", business, promoCode, link: `${host}/s/${signShortOptOut(r.contact_id, secret)}`,
+            });
+            if ("error" in rendered) return { status: "failed", error: rendered.error, providerId: null, attempted: false };
+            let res: SmsResult;
             try {
-              return await sendSms(cfg, r.phone, text);
+              res = await sendSms(cfg, r.phone, rendered.text);
             } catch (err) {
-              return { ok: false, error: err instanceof Error ? err.message : "Send failed" };
+              res = { ok: false, error: err instanceof Error ? err.message : "Send failed" };
             }
+            if (res.ok) return { status: "sent", error: null, providerId: res.providerRef ?? null, attempted: true };
+            if (res.uncertain) return { status: "unknown", error: `No answer from the SMS provider; it may have been delivered (${res.error ?? "timed out"})`, providerId: null, attempted: true };
+            return { status: "failed", error: res.error ?? "Send failed", providerId: null, attempted: true };
           }));
 
-          // 4. Record each outcome on the recipient row and in marketing_sends.
+          // 5. Record every outcome in one transaction: the recipient rows,
+          //    plus a marketing_sends row for each text that went to the
+          //    provider and got an answer (sent or failed). Skipped rows and
+          //    unknowns get none.
           const now = nowISO();
-          await Promise.all(rows.map((r, i) => db.update(campaignRecipients)
-            .set({ status: outcomes[i].ok ? "sent" : "failed", sentAt: now, error: outcomes[i].ok ? null : outcomes[i].error ?? "Send failed" })
-            .where(and(eq(campaignRecipients.id, r.id), inArray(campaignRecipients.status, ["sending", "unknown"])))));
-          await db.insert(marketingSends).values(rows.map((r, i) => ({
-            orgId, channel: "sms", smsCampaignId: id, contactId: r.contact_id, toAddress: r.phone,
-            status: outcomes[i].ok ? "sent" : "failed", providerId: outcomes[i].providerRef ?? null,
-            error: outcomes[i].ok ? null : outcomes[i].error ?? "Send failed", sentAt: now,
-          })));
+          await db.transaction(async (tx) => {
+            for (let i = 0; i < rows.length; i++) {
+              await tx.update(campaignRecipients)
+                .set({ status: outcomes[i].status, sentAt: now, error: outcomes[i].error })
+                .where(and(eq(campaignRecipients.id, rows[i].id), inArray(campaignRecipients.status, ["sending", "unknown"])));
+            }
+            const logged = rows.flatMap((r, i) => {
+              const o = outcomes[i];
+              if (!o.attempted || o.status === "unknown") return [];
+              return [{
+                orgId, channel: "sms", smsCampaignId: id, contactId: r.contact_id, toAddress: r.phone,
+                status: o.status, providerId: o.providerId, error: o.error, sentAt: now,
+              }];
+            });
+            if (logged.length) await tx.insert(marketingSends).values(logged);
+          });
         }
       }
 
-      // 5. Update the counts; finish once nothing is pending or being sent.
+      // 6. Update the counts; finish once nothing is pending or being sent.
       const counts = await recipientCounts(id);
       let status = c.status;
       if (c.status === "sending") {

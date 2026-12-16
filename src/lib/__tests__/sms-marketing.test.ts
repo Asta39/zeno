@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isGsm7, smsParts, worstCase, withOptOut, costLine, textable, OPT_OUT_PLACEHOLDER, campaignStatusAfterBatch } from "../sms-marketing";
+import { isGsm7, smsParts, worstCase, withOptOut, costLine, textable, OPT_OUT_PLACEHOLDER, campaignStatusAfterBatch, renderForRecipient } from "../sms-marketing";
 import { signShortOptOut, verifyShortOptOut } from "../unsubscribe-token";
 
 test("smsParts: GSM-7 is 160 in one part, 153 per part after that", () => {
@@ -160,4 +160,49 @@ test("textable: a blocked number from outside the audience still stops the text"
   assert.equal(r.duplicatePhone, 0);
   // Without the set, the same rows are both texted.
   assert.equal(textable([row(5, "+254 711 000 001", "granted"), row(6, "0711000002", "unknown")]).recipients.length, 2);
+});
+
+const LINK = "zenobooks.co.ke/s/9ix.Ab3dE9xQ";
+const rv = (name: string, template = "Hi {first_name}, 10% off at {business} this week.") =>
+  renderForRecipient(template, { name, business: "Luna Graphics", promoCode: null, link: LINK });
+
+test("renderForRecipient: an ordinary name is merged in, with the opt-out line", () => {
+  assert.deepEqual(rv("Jane Wanjiru"), { text: `Hi Jane, 10% off at Luna Graphics this week.\nOpt out: ${LINK}` });
+});
+
+test("renderForRecipient: a curly apostrophe (O’Brien) would make the text UCS-2, so the name becomes 'there'", () => {
+  const r = rv("Sean O’Brien");
+  assert.ok("text" in r);
+  assert.ok(r.text.startsWith("Hi Sean,"), "first name alone is GSM, so it stays");
+  const r2 = rv("O’Brien Kamau");
+  assert.ok("text" in r2);
+  assert.ok(r2.text.startsWith("Hi there,"));
+  assert.equal(isGsm7(r2.text), true);
+});
+
+test("renderForRecipient: Zoë isn't GSM-7, so the name becomes 'there'", () => {
+  const r = rv("Zoë Akinyi");
+  assert.ok("text" in r);
+  assert.ok(r.text.startsWith("Hi there,"));
+  assert.equal(isGsm7(r.text), true);
+});
+
+test("renderForRecipient: a template that is already UCS-2 keeps a non-GSM name", () => {
+  const r = rv("Zoë Akinyi", "Hi {first_name} 😀 see you soon");
+  assert.ok("text" in r);
+  assert.ok(r.text.startsWith("Hi Zoë"));
+});
+
+test("renderForRecipient: a long company name that pushes past 3 parts falls back to 'there'", () => {
+  const template = "Dear {name}, " + "x".repeat(380);
+  const long = "Kariuki and Sons Hardware and General Supplies Limited of Nairobi";
+  assert.ok(smsParts(withOptOut(template.replace("{name}", long), LINK)) > 3);
+  const r = rv(long, template);
+  assert.ok("text" in r);
+  assert.ok(r.text.startsWith("Dear there,"));
+  assert.ok(smsParts(r.text) <= 3);
+});
+
+test("renderForRecipient: still over 3 parts even with 'there' is an error, not a send", () => {
+  assert.deepEqual(rv("Jane", "Hi {first_name} " + "x".repeat(500)), { error: "Message too long for this contact" });
 });
