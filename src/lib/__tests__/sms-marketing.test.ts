@@ -115,3 +115,15 @@ test("textable: two contacts sharing a phone get one text, the lowest id wins", 
   assert.equal(r.optedOut, 0);
   assert.equal(r.noPhone, 0);
 });
+
+test("textable: a number an opted-out contact holds is never texted, through any contact", () => {
+  const r = textable([row(1, "0711 000 001", "opted_out"), row(2, "+254711000001", "unknown")]);
+  assert.deepEqual(r.recipients, []);
+  assert.equal(r.optedOut, 2);
+  assert.equal(r.noPhone, 0);
+  assert.equal(r.duplicatePhone, 0);
+  // Order doesn't matter: the opted-out contact having the higher id still blocks the number.
+  const s = textable([row(1, "0711000001", "granted"), row(2, "0711000001", "opted_out"), row(3, "0711000002", "unknown")]);
+  assert.deepEqual(s.recipients.map((x) => x.contactId), [3]);
+  assert.equal(s.optedOut, 2);
+});

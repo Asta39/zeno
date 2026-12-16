@@ -76,7 +76,8 @@ export interface SmsRecipient { contactId: number; name: string; phone: string }
 
 export interface TextableResult {
   recipients: SmsRecipient[];
-  /** Contacts who opted out of marketing (whatever their phone). */
+  /** Contacts who opted out of marketing (whatever their phone), plus contacts
+   *  whose number an opted-out contact also holds. */
   optedOut: number;
   /** Contacts with no valid Kenyan mobile: blank, landline or malformed. */
   noPhone: number;
@@ -86,18 +87,28 @@ export interface TextableResult {
 
 /**
  * Who of these contacts can get a marketing SMS. Only `opted_out` is skipped
- * (`unknown` and `granted` are both texted), then anyone without a valid
- * Kenyan mobile. One text per number: when contacts share a number, the one
+ * (`unknown` and `granted` are both texted), along with any contact whose
+ * number an opted-out contact holds, then anyone without a valid Kenyan
+ * mobile. One text per number: when contacts share a number, the one
  * with the lowest id gets it and the rest count as `duplicatePhone`.
  * Each contact lands in exactly one of the four buckets.
  */
 export function textable(rows: { id: number; name: string; phone: string | null; consent: string }[]): TextableResult {
   const out: TextableResult = { recipients: [], optedOut: 0, noPhone: 0, duplicatePhone: 0 };
+  const norm = (p: string | null) => (p ? normalizeKePhone(p) : null);
+  // A number any opted-out contact holds is never texted, even through
+  // another contact record that shares it.
+  const blocked = new Set<string>();
+  for (const r of rows) {
+    const phone = r.consent === "opted_out" ? norm(r.phone) : null;
+    if (phone) blocked.add(phone);
+  }
   const seen = new Set<string>();
   for (const r of [...rows].sort((a, b) => a.id - b.id)) {
     if (r.consent === "opted_out") { out.optedOut++; continue; }
-    const phone = r.phone ? normalizeKePhone(r.phone) : null;
+    const phone = norm(r.phone);
     if (!phone) { out.noPhone++; continue; }
+    if (blocked.has(phone)) { out.optedOut++; continue; }
     if (seen.has(phone)) { out.duplicatePhone++; continue; }
     seen.add(phone);
     out.recipients.push({ contactId: r.id, name: r.name, phone });
