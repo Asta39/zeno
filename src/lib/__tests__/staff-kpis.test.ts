@@ -4,7 +4,7 @@ import { DEFAULT_ROLE_PERMS, MODULES } from "../access";
 import { quoteDecision } from "../deals-board";
 import {
   attributeDoc, buildStaffSnapshots, sumSnapshots, teamKeys, sortTeam, staffKpiByKey,
-  kpiViewFor, canSeeMoney, memberIdOf, parseStaffSearch,
+  kpiViewFor, canSeeMoney, memberIdOf, parseStaffSearch, personLabeler,
   STAFF_KPIS, STAFF_KPI_GROUPS, TEAM_COLUMNS,
   type AttributionCtx, type KpiViewer, type Person, type StaffFacts, type StaffSnapshot,
 } from "../staff-kpis";
@@ -466,4 +466,20 @@ test("parseStaffSearch accepts team columns and asc", () => {
   const r = parseStaffSearch({ staff: "all", sort: "staff-win-rate", dir: "asc" });
   assert.deepEqual(r, { staff: "all", sort: "staff-win-rate", dir: "asc" });
   assert.equal(parseStaffSearch({ sort: "staff-gross-profit" }).sort, "staff-sales");
+});
+
+test("personLabeler: names from people, name-only keys, owner and member fallbacks, fixed row labels", () => {
+  const label = personLabeler([
+    { key: "owner", name: "Acme Ltd", active: true, memberId: null },
+    { key: "m4", name: "Jane", active: true, memberId: 4 },
+    { key: "m5", name: "  ", active: false, memberId: 5 },
+  ]);
+  assert.equal(label("owner"), "Acme Ltd");
+  assert.equal(label("m4"), "Jane");
+  assert.equal(label("m5"), "Member 5");
+  assert.equal(label("m9"), "Member 9");
+  assert.equal(label("n:Tom & Co"), "Tom & Co");
+  assert.equal(label("none"), "Not recorded");
+  assert.equal(label("unlinked"), "Not linked to an invoice");
+  assert.equal(personLabeler([])("owner"), "Owner");
 });

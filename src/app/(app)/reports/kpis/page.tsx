@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ui";
 import { KPIS, KPI_GROUPS, PERIODS, COMPARES, compareKpis, daysBetween, snapshotFor, type Range } from "@/lib/kpis";
 import {
   STAFF_KPIS, STAFF_KPI_GROUPS, TEAM_COLUMNS,
-  buildStaffSnapshots, canSeeMoney, kpiViewFor, memberIdOf, sortTeam, staffKpiByKey, sumSnapshots, teamKeys,
+  buildStaffSnapshots, canSeeMoney, kpiViewFor, memberIdOf, personLabeler, sortTeam, staffKpiByKey, sumSnapshots, teamKeys,
   type PersonKey, type StaffSnapshot,
 } from "@/lib/staff-kpis";
 import { loadStaffFacts, staffPeople } from "@/lib/staff-kpis-data";
@@ -62,17 +62,7 @@ export default async function KpiScorecardPage({ searchParams }: { searchParams:
       : null,
   ]);
 
-  const nameOf = new Map<PersonKey, string>();
-  for (const p of [...people, ...(staffData?.namesOnly ?? [])]) if (p.name.trim()) nameOf.set(p.key, p.name);
-  const labelOf = (k: PersonKey): string => {
-    if (k === "none") return "Not recorded";
-    if (k === "unlinked") return "Not linked to an invoice";
-    const known = nameOf.get(k);
-    if (known) return known;
-    if (k.startsWith("n:")) return k.slice(2);
-    if (k === "owner") return "Owner";
-    return `Member ${memberIdOf(k)}`;
-  };
+  const labelOf = personLabeler([...people, ...(staffData?.namesOnly ?? [])]);
 
   // Staff select: Whole business (reports), All staff and everyone (kpis_team),
   // otherwise just the viewer's own scorecard (kpis_own).

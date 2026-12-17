@@ -337,6 +337,25 @@ export function memberIdOf(key: PersonKey): number | null {
   return /^m\d+$/.test(key) ? Number(key.slice(1)) : null;
 }
 
+/**
+ * How a person key is labelled on the scorecard and trend pages: the name in
+ * `people` (blank names skipped), else the name of a name-only key, else
+ * "Owner" or "Member <id>". `none` and `unlinked` get their row labels.
+ */
+export function personLabeler(people: Person[]): (key: PersonKey) => string {
+  const nameOf = new Map<PersonKey, string>();
+  for (const p of people) if (p.name.trim()) nameOf.set(p.key, p.name);
+  return (k) => {
+    if (k === "none") return "Not recorded";
+    if (k === "unlinked") return "Not linked to an invoice";
+    const known = nameOf.get(k);
+    if (known) return known;
+    if (k.startsWith("n:")) return k.slice(2);
+    if (k === "owner") return "Owner";
+    return `Member ${memberIdOf(k)}`;
+  };
+}
+
 /** Money KPIs in the staff views: the owner, admins, or anyone with `financials`. */
 export function canSeeMoney(viewer: KpiViewer): boolean {
   return holds(viewer, "financials");
