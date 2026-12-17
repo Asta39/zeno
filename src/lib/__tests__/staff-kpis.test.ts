@@ -4,8 +4,9 @@ import { DEFAULT_ROLE_PERMS, MODULES } from "../access";
 import { quoteDecision } from "../deals-board";
 import {
   attributeDoc, buildStaffSnapshots, sumSnapshots, teamKeys, sortTeam, staffKpiByKey,
+  kpiViewFor, canSeeMoney,
   STAFF_KPIS, STAFF_KPI_GROUPS, TEAM_COLUMNS,
-  type AttributionCtx, type StaffFacts, type StaffSnapshot,
+  type AttributionCtx, type KpiViewer, type Person, type StaffFacts, type StaffSnapshot,
 } from "../staff-kpis";
 
 test("staff KPI permissions: listed after reports, with role defaults", () => {
@@ -242,4 +243,180 @@ test("total equals the sum of rows, including Not recorded and Not linked", () =
   assert.equal(total.quotesSent, facts.quotes.filter((q) => inRange(q.date)).length);
   // Owed: m5 60k + none 23.2k − 3.2k + m3 58k − 8k.
   assert.equal(total.owedEndCents, 60_000 + 20_000 + 50_000);
+});
+
+// ── Which view a viewer may see ─────────────────────────────────────────────
+
+const people: Person[] = [
+  { key: "owner", name: "Luna Graphics Limited", active: true, memberId: null },
+  { key: "m3", name: "Wanjiku", active: true, memberId: 3 },
+  { key: "m5", name: "Otieno", active: true, memberId: 5 },
+  { key: "n:Old Name", name: "Old Name", active: false, memberId: null },
+];
+
+const viewer = (perms: string[], over: Partial<KpiViewer> = {}): KpiViewer =>
+  ({ isOwner: false, role: "sales", memberId: 5, perms: new Set(perms), ...over });
+
+const ANY_PARAM = ["all", "m3", "m5", "owner", "n:Old Name", "garbage", "", undefined];
+
+// One test per row of the spec's "who sees what" table.
+
+test("kpiViewFor table: reports only → Whole business, nothing new to pick", () => {
+  const v = viewer(["reports"]);
+  for (const p of ANY_PARAM) {
+    const r = kpiViewFor(v, p, people)!;
+    assert.deepEqual(r.view, { kind: "business" }, String(p));
+    assert.equal(r.canBusiness, true);
+    assert.equal(r.canTeam, false);
+  }
+});
+
+test("kpiViewFor table: reports + kpis_team → Whole business; may pick business, all, anyone", () => {
+  const v = viewer(["reports", "kpis_team"]);
+  assert.deepEqual(kpiViewFor(v, undefined, people)!.view, { kind: "business" });
+  assert.deepEqual(kpiViewFor(v, "all", people)!.view, { kind: "all" });
+  for (const k of ["m3", "m5", "owner", "n:Old Name"]) {
+    assert.deepEqual(kpiViewFor(v, k, people)!.view, { kind: "person", key: k }, k);
+  }
+  const r = kpiViewFor(v, undefined, people)!;
+  assert.equal(r.canBusiness, true);
+  assert.equal(r.canTeam, true);
+  assert.equal(r.self, "m5");
+});
+
+test("kpiViewFor table: kpis_team without reports → All staff; may pick all and anyone, never business", () => {
+  const v = viewer(["kpis_team"]);
+  assert.deepEqual(kpiViewFor(v, undefined, people)!.view, { kind: "all" });
+  assert.deepEqual(kpiViewFor(v, "all", people)!.view, { kind: "all" });
+  assert.deepEqual(kpiViewFor(v, "m3", people)!.view, { kind: "person", key: "m3" });
+  assert.deepEqual(kpiViewFor(v, "owner", people)!.view, { kind: "person", key: "owner" });
+  assert.deepEqual(kpiViewFor(v, "garbage", people)!.view, { kind: "all" });
+  const r = kpiViewFor(v, "all", people)!;
+  assert.equal(r.canBusiness, false);
+  assert.equal(r.canTeam, true);
+});
+
+test("kpiViewFor table: kpis_own without reports → own scorecard; may pick only themself", () => {
+  const v = viewer(["kpis_own"]);
+  const r = kpiViewFor(v, undefined, people)!;
+  assert.deepEqual(r.view, { kind: "person", key: "m5" });
+  assert.equal(r.canBusiness, false);
+  assert.equal(r.canTeam, false);
+  assert.equal(r.self, "m5");
+  assert.deepEqual(kpiViewFor(v, "m5", people)!.view, { kind: "person", key: "m5" });
+});
+
+test("kpiViewFor table: kpis_own with reports → Whole business; may pick business or themself", () => {
+  const v = viewer(["reports", "kpis_own"]);
+  const r = kpiViewFor(v, undefined, people)!;
+  assert.deepEqual(r.view, { kind: "business" });
+  assert.equal(r.canBusiness, true);
+  assert.equal(r.canTeam, false);
+  assert.equal(r.self, "m5");
+});
+
+test("kpiViewFor table: none of the three → null", () => {
+  assert.equal(kpiViewFor(viewer(["invoices", "financials", "dashboard"]), undefined, people), null);
+  assert.equal(kpiViewFor(viewer([]), "all", people), null);
+});
+
+// The plan's tests.
+
+test("kpiViewFor: own-only viewer cannot reach others by URL", () => {
+  const v = { isOwner: false, role: "sales", memberId: 5, perms: new Set(["kpis_own"]) };
+  for (const p of ["all", "m3", "owner", "n:Old Name", "garbage", undefined]) {
+    assert.deepEqual(kpiViewFor(v, p, people)!.view, { kind: "person", key: "m5" }, String(p));
+  }
+});
+
+test("kpiViewFor: reports + own lands on business, may pick self, not all", () => {
+  const v = { isOwner: false, role: "sales", memberId: 5, perms: new Set(["reports", "kpis_own"]) };
+  assert.deepEqual(kpiViewFor(v, undefined, people)!.view, { kind: "business" });
+  assert.deepEqual(kpiViewFor(v, "m5", people)!.view, { kind: "person", key: "m5" });
+  assert.deepEqual(kpiViewFor(v, "all", people)!.view, { kind: "business" });
+  assert.deepEqual(kpiViewFor(v, "m3", people)!.view, { kind: "business" });
+  assert.deepEqual(kpiViewFor(v, "n:Old Name", people)!.view, { kind: "business" });
+});
+
+test("kpiViewFor: team without reports lands on all; owner may pick anything", () => {
+  const team = viewer(["kpis_team"], { role: "accountant", memberId: 7 });
+  assert.deepEqual(kpiViewFor(team, undefined, people)!.view, { kind: "all" });
+
+  const owner: KpiViewer = { isOwner: true, role: "admin", memberId: null, perms: new Set() };
+  const r = kpiViewFor(owner, undefined, people)!;
+  assert.deepEqual(r.view, { kind: "business" });
+  assert.equal(r.canBusiness, true);
+  assert.equal(r.canTeam, true);
+  assert.equal(r.self, "owner");
+  assert.deepEqual(kpiViewFor(owner, "all", people)!.view, { kind: "all" });
+  for (const k of ["owner", "m3", "m5", "n:Old Name"]) {
+    assert.deepEqual(kpiViewFor(owner, k, people)!.view, { kind: "person", key: k }, k);
+  }
+});
+
+test("kpiViewFor: no relevant permission → null", () => {
+  const v = { isOwner: false, role: "sales", memberId: 5, perms: new Set(["invoices"]) };
+  for (const p of ["all", "m5", undefined]) assert.equal(kpiViewFor(v, p, people), null, String(p));
+});
+
+test("canSeeMoney", () => {
+  assert.equal(canSeeMoney(viewer(["kpis_own"])), false);
+  assert.equal(canSeeMoney(viewer(["kpis_own", "financials"])), true);
+  assert.equal(canSeeMoney({ isOwner: true, role: "admin", memberId: null, perms: new Set() }), true);
+  assert.equal(canSeeMoney({ isOwner: false, role: "admin", memberId: 2, perms: new Set() }), true);
+});
+
+// Edge cases.
+
+test("kpiViewFor: owner (no member row) gets self owner and passes with an empty perm set", () => {
+  const r = kpiViewFor({ isOwner: true, role: "admin", memberId: null, perms: new Set() }, "owner", people)!;
+  assert.equal(r.self, "owner");
+  assert.deepEqual(r.view, { kind: "person", key: "owner" });
+});
+
+test("kpiViewFor: role admin without explicit perms still gets everything", () => {
+  const v: KpiViewer = { isOwner: false, role: "admin", memberId: 2, perms: new Set() };
+  const r = kpiViewFor(v, undefined, people)!;
+  assert.deepEqual(r.view, { kind: "business" });
+  assert.equal(r.canBusiness, true);
+  assert.equal(r.canTeam, true);
+  assert.equal(r.self, "m2");
+  assert.deepEqual(kpiViewFor(v, "all", people)!.view, { kind: "all" });
+  assert.deepEqual(kpiViewFor(v, "m3", people)!.view, { kind: "person", key: "m3" });
+});
+
+test("kpiViewFor: a team viewer may open keys that are not in people", () => {
+  const v = viewer(["kpis_team"]);
+  assert.deepEqual(kpiViewFor(v, "n:Kamau & Sons Rep", people)!.view, { kind: "person", key: "n:Kamau & Sons Rep" });
+  assert.deepEqual(kpiViewFor(v, "m999", people)!.view, { kind: "person", key: "m999" });
+  assert.deepEqual(kpiViewFor(v, "n:Somebody", [])!.view, { kind: "person", key: "n:Somebody" });
+});
+
+test("kpiViewFor: malformed or non-person keys fall back to the landing view", () => {
+  const v = viewer(["reports", "kpis_team"]);
+  for (const p of ["none", "unlinked", "m", "mabc", "m-1", "m1.5", "n:", "n:   ", "ALL", " all"]) {
+    assert.deepEqual(kpiViewFor(v, p, people)!.view, { kind: "business" }, p);
+  }
+});
+
+test("kpiViewFor: empty or missing staff lands on the landing view", () => {
+  for (const p of ["", undefined]) {
+    assert.deepEqual(kpiViewFor(viewer(["reports", "kpis_team"]), p, people)!.view, { kind: "business" }, String(p));
+    assert.deepEqual(kpiViewFor(viewer(["kpis_team"]), p, people)!.view, { kind: "all" }, String(p));
+    assert.deepEqual(kpiViewFor(viewer(["kpis_own"]), p, people)!.view, { kind: "person", key: "m5" }, String(p));
+  }
+});
+
+test("kpiViewFor: kpis_own with no member row and not owner has no self", () => {
+  // Without reports there is nothing to show: null (the page redirects home).
+  assert.equal(kpiViewFor(viewer(["kpis_own"], { memberId: null }), undefined, people), null);
+  assert.equal(kpiViewFor(viewer(["kpis_own"], { memberId: null }), "m5", people), null);
+  // With reports they fall back to Whole business.
+  const r = kpiViewFor(viewer(["reports", "kpis_own"], { memberId: null }), "m5", people)!;
+  assert.deepEqual(r.view, { kind: "business" });
+  assert.equal(r.self, null);
+  // With kpis_team they land on All staff and may still pick anyone.
+  const t = kpiViewFor(viewer(["kpis_own", "kpis_team"], { memberId: null }), undefined, people)!;
+  assert.deepEqual(t.view, { kind: "all" });
+  assert.equal(t.self, null);
 });
