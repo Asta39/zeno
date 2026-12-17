@@ -483,3 +483,16 @@ test("personLabeler: names from people, name-only keys, owner and member fallbac
   assert.equal(label("unlinked"), "Not linked to an invoice");
   assert.equal(personLabeler([])("owner"), "Owner");
 });
+
+test("buildStaffSnapshots: a deposit paid before its invoice date still counts for the invoice's creator", () => {
+  const early: StaffFacts = {
+    invoices: [{ id: 50, person: "m5", date: "2026-12-03", subtotalCents: 10_000, totalCents: 11_600, creditedCents: 0, cogsCents: 0 }],
+    payments: [{ invoiceId: 50, date: "2026-11-28", amountCents: 5_000 }],
+    quotes: [],
+  };
+  const nov = buildStaffSnapshots(early, { from: "2026-11-01", to: "2026-11-30" });
+  assert.equal(nov.get("m5")!.cashCollectedCents, 5_000);
+  assert.equal(nov.get("unlinked"), undefined);
+  assert.equal(nov.get("m5")!.invoiceCount, 0);
+  assert.equal(nov.get("m5")!.owedEndCents, 0); // the invoice isn't dated by the end of November yet
+});

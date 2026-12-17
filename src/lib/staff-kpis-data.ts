@@ -16,7 +16,9 @@ import {
  * hands them to the pure builder in `staff-kpis.ts`.
  *
  * The invoice and payment filters match `docStatsByMonth` in kpis.ts exactly,
- * so the All staff Total equals the Whole business figures.
+ * so the All staff Total equals the Whole business figures. Invoices are
+ * loaded whatever their date (the builder applies the range), so a deposit
+ * paid before its invoice's date still counts for the invoice's creator.
  */
 
 const INVOICE_EXCLUDED = ["draft", "void"];
@@ -74,7 +76,7 @@ export async function loadStaffFacts(to: string, today: string): Promise<{ facts
       .from(documents)
       .leftJoin(documentLines, and(eq(documentLines.documentId, documents.id), eq(documentLines.orgId, orgId)))
       .where(and(eq(documents.orgId, orgId), eq(documents.type, "invoice"), eq(documents.isTemplate, false),
-        notInArray(documents.status, INVOICE_EXCLUDED), lte(documents.date, to)))
+        notInArray(documents.status, INVOICE_EXCLUDED)))
       .groupBy(documents.id),
     // 2. Customer payments.
     db

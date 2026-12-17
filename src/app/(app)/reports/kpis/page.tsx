@@ -78,7 +78,8 @@ export default async function KpiScorecardPage({ searchParams }: { searchParams:
     }
     // A person opened by URL who isn't listed (a name-only creator) still shows as picked.
     if (view.kind === "person" && !staffOptions.some((o) => o.value === view.key)) {
-      staffOptions.push({ value: view.key, label: labelOf(view.key) });
+      const inactive = people.some((p) => p.key === view.key && !p.active);
+      staffOptions.push({ value: view.key, label: inactive ? `${labelOf(view.key)} (inactive)` : labelOf(view.key) });
     }
   } else if (canOwn && self) {
     staffOptions.push({ value: self, label: labelOf(self) });
