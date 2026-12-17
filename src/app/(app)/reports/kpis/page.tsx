@@ -45,10 +45,10 @@ export default async function KpiScorecardPage({ searchParams }: { searchParams:
     return q.toString();
   };
 
-  // Staff figures: needed for the staff views, and for the Staff select's
-  // inactive members (listed only with documents in either period). One load
-  // up to the later period end serves both periods.
-  const needStaff = view.kind !== "business" || canTeam;
+  // Staff figures: only the staff views load them, so the Whole business view
+  // costs and behaves as before. One load up to the later period end serves
+  // both periods.
+  const needStaff = view.kind !== "business";
   const [business, staffData] = await Promise.all([
     view.kind === "business"
       ? Promise.all([withOrg(() => snapshotFor(current)), withOrg(() => snapshotFor(prior))])
@@ -81,7 +81,9 @@ export default async function KpiScorecardPage({ searchParams }: { searchParams:
   if (canTeam) {
     staffOptions.push({ value: "all", label: "All staff" });
     for (const p of people) {
-      if (!p.active && !staffData?.cur.has(p.key) && !staffData?.prev.has(p.key)) continue;
+      // Inactive members: in the staff views, only those with figures in either
+      // period; in the Whole business view (no staff figures loaded), all of them.
+      if (!p.active && staffData && !staffData.cur.has(p.key) && !staffData.prev.has(p.key)) continue;
       staffOptions.push({ value: p.key, label: p.active ? labelOf(p.key) : `${labelOf(p.key)} (inactive)` });
     }
     // A person opened by URL who isn't listed (a name-only creator) still shows as picked.
