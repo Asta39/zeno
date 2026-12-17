@@ -41,6 +41,7 @@ export const DEMO_GUEST_PERMS = [
   "vat3",
   "accountant",
   "reports",
+  "kpis_team",
 ] as const;
 
 export function demoOrgId(): number | null {
