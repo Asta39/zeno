@@ -195,7 +195,7 @@ export const STAFF_KPIS: KpiDef<StaffSnapshot>[] = [
     formula: "Sum of their invoices' subtotals, before VAT and before credit notes", value: (s) => s.salesCents },
   { key: "staff-invoice-count", group: "Sales", name: "Number of invoices", unit: "count", upIsGood: true,
     formula: "Count of their invoices", value: (s) => s.invoiceCount },
-  { key: "staff-average-invoice", group: "Sales", name: "Average invoice value", unit: "money", upIsGood: true, financial: true,
+  { key: "staff-average-invoice", group: "Sales", name: "Average invoice (ex-VAT)", unit: "money", upIsGood: true, financial: true,
     formula: "Sales ÷ Number of invoices", value: (s) => (s.invoiceCount ? Math.round(s.salesCents / s.invoiceCount) : null) },
   { key: "staff-gross-profit", group: "Sales", name: "Gross profit", unit: "money", upIsGood: true, financial: true,
     formula: "Sales − cost of goods on their invoice lines", value: grossProfit },
