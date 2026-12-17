@@ -105,7 +105,7 @@ export function StaffKpiTable({
                   )}
                 </td>
                 {cells.map((c) => (
-                  <td key={c.def.key} className="px-4 py-3 text-right tnum align-top">
+                  <td key={c.def.key} className="px-4 py-3 text-right tnum align-top whitespace-nowrap">
                     <Cell row={c} hidden={hidden(c.def)} />
                   </td>
                 ))}
@@ -117,7 +117,7 @@ export function StaffKpiTable({
           <tr className="hairline-t bg-[var(--color-ink-50)] font-semibold">
             <td className={`${nameCell} bg-[var(--color-ink-50)]`}>Total</td>
             {compareKpis(total.cur, total.prev, teamColumns).map((c) => (
-              <td key={c.def.key} className="px-4 py-3 text-right tnum align-top">
+              <td key={c.def.key} className="px-4 py-3 text-right tnum align-top whitespace-nowrap">
                 <Cell row={c} hidden={hidden(c.def)} />
               </td>
             ))}
