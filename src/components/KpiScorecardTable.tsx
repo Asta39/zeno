@@ -22,6 +22,16 @@ function Change({ row, children, show }: { row: AnyRow; children: React.ReactNod
   );
 }
 
+function TrendLink({ href }: { href: string | null }) {
+  if (!href) return null;
+  return (
+    <Link href={href}
+      className="inline-flex items-center gap-0.5 text-[12.5px] font-medium text-[var(--color-accent-700)] hover:underline">
+      Trend <ChevronRight aria-hidden className="h-3.5 w-3.5" />
+    </Link>
+  );
+}
+
 /** The scorecard table shared by the finance and marketing KPI pages:
  *  one section per group, current vs comparison period, variance, trend link. */
 export function KpiScorecardTable({
@@ -39,7 +49,8 @@ export function KpiScorecardTable({
   periodRange: string;
   compareLabel: string;
   compareRange: string;
-  trendHref: (key: string) => string;
+  /** Null hides the row's Trend link. */
+  trendHref: (key: string) => string | null;
 }) {
   return (
     <div className="card overflow-x-auto">
@@ -83,10 +94,7 @@ export function KpiScorecardTable({
                     <Change row={r} show={r.variancePct !== null}>{r.variancePct === null ? "" : `${Math.round(r.variancePct)}%`}</Change>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <Link href={trendHref(r.def.key)}
-                      className="inline-flex items-center gap-0.5 text-[12.5px] font-medium text-[var(--color-accent-700)] hover:underline">
-                      Trend <ChevronRight aria-hidden className="h-3.5 w-3.5" />
-                    </Link>
+                    <TrendLink href={trendHref(r.def.key)} />
                   </td>
                 </tr>
               ))}

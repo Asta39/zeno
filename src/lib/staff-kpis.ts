@@ -235,6 +235,22 @@ export const TEAM_COLUMNS = [
   "staff-cash-collected", "staff-owed", "staff-quotes-sent", "staff-win-rate",
 ] as const;
 
+/**
+ * The staff part of the KPI page's search params: `staff` as given (blank or
+ * missing means Whole business; `kpiViewFor` decides what it may open),
+ * `sort` one of `TEAM_COLUMNS` (default Sales) and `dir` (default desc).
+ */
+export function parseStaffSearch(sp: { staff?: string; sort?: string; dir?: string }): {
+  staff: string | undefined;
+  sort: string;
+  dir: "asc" | "desc";
+} {
+  const staff = typeof sp.staff === "string" && sp.staff !== "" ? sp.staff : undefined;
+  const sort = (TEAM_COLUMNS as readonly string[]).includes(sp.sort ?? "") ? sp.sort! : "staff-sales";
+  const dir = sp.dir === "asc" ? "asc" : "desc";
+  return { staff, sort, dir };
+}
+
 /** Sorts rows by one value; nulls (and missing values) go last either way, ties keep their order. */
 export function sortTeam<T extends { values: Record<string, number | null> }>(rows: T[], key: string, dir: "asc" | "desc"): T[] {
   const sign = dir === "asc" ? 1 : -1;

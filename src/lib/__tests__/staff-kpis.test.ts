@@ -4,7 +4,7 @@ import { DEFAULT_ROLE_PERMS, MODULES } from "../access";
 import { quoteDecision } from "../deals-board";
 import {
   attributeDoc, buildStaffSnapshots, sumSnapshots, teamKeys, sortTeam, staffKpiByKey,
-  kpiViewFor, canSeeMoney, memberIdOf,
+  kpiViewFor, canSeeMoney, memberIdOf, parseStaffSearch,
   STAFF_KPIS, STAFF_KPI_GROUPS, TEAM_COLUMNS,
   type AttributionCtx, type KpiViewer, type Person, type StaffFacts, type StaffSnapshot,
 } from "../staff-kpis";
@@ -450,4 +450,20 @@ test("memberIdOf: numeric id for member keys, null otherwise", () => {
   assert.equal(memberIdOf("n:Old Name"), null);
   assert.equal(memberIdOf("none"), null);
   assert.equal(memberIdOf("unlinked"), null);
+});
+
+test("parseStaffSearch keeps staff, including names with spaces and &", () => {
+  const r = parseStaffSearch({ staff: "n:Kamau & Sons" });
+  assert.equal(r.staff, "n:Kamau & Sons");
+  const q = new URLSearchParams({ staff: r.staff! }).toString();
+  assert.equal(parseStaffSearch(Object.fromEntries(new URLSearchParams(q))).staff, "n:Kamau & Sons");
+  assert.equal(parseStaffSearch({ sort: "drop table" }).sort, "staff-sales");
+  assert.equal(parseStaffSearch({ dir: "sideways" }).dir, "desc");
+  assert.equal(parseStaffSearch({ staff: "" }).staff, undefined);
+});
+
+test("parseStaffSearch accepts team columns and asc", () => {
+  const r = parseStaffSearch({ staff: "all", sort: "staff-win-rate", dir: "asc" });
+  assert.deepEqual(r, { staff: "all", sort: "staff-win-rate", dir: "asc" });
+  assert.equal(parseStaffSearch({ sort: "staff-gross-profit" }).sort, "staff-sales");
 });

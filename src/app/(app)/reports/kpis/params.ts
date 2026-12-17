@@ -1,7 +1,14 @@
 import { PERIODS, COMPARES, resolvePeriod, compareRange, type PeriodKey, type CompareKey, type Range } from "@/lib/kpis";
 import { todayISO } from "@/lib/money";
+import { parseStaffSearch } from "@/lib/staff-kpis";
 
-export type KpiSearch = { period?: string; compare?: string; from?: string; to?: string };
+export type KpiSearch = {
+  period?: string; compare?: string; from?: string; to?: string;
+  /** Staff view: absent = Whole business, `all` = All staff, else a person key. */
+  staff?: string;
+  /** All staff table sort column (a `TEAM_COLUMNS` key) and direction. */
+  sort?: string; dir?: string;
+};
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -17,6 +24,10 @@ export function fmtMonth(ym: string): string {
   return `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(2, 4)}`;
 }
 
+/**
+ * The scorecard's search params, validated. `query` carries period, compare,
+ * custom dates and `staff` (not sort/dir) for links and the filter bar.
+ */
 export function readKpiSearch(sp: KpiSearch) {
   const period = (PERIODS.some((p) => p.key === sp.period) ? sp.period : "last_month") as PeriodKey;
   const compare = (COMPARES.some((c) => c.key === sp.compare) ? sp.compare : "previous_period") as CompareKey;
@@ -27,5 +38,7 @@ export function readKpiSearch(sp: KpiSearch) {
     query.set("from", resolved.range.from);
     query.set("to", resolved.range.to);
   }
-  return { period, compare, current: resolved.range, prior, query: query.toString() };
+  const { staff, sort, dir } = parseStaffSearch(sp);
+  if (staff) query.set("staff", staff);
+  return { period, compare, current: resolved.range, prior, staff, sort, dir, query: query.toString() };
 }

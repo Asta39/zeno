@@ -41,7 +41,9 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
 
 /** The owner first (named after the org), then active members by name, then inactive members by name. */
 export async function staffPeople(): Promise<Person[]> {
-  const { orgName, members: ms } = await loadRoster();
+  const { orgName, members: roster } = await loadRoster();
+  // A blank-named member goes by their email, as in getAccess and attributeDoc.
+  const ms = roster.map((m) => ({ ...m, name: m.name.trim() || m.email }));
   const toPerson = (m: { id: number; name: string; active: boolean }): Person =>
     ({ key: `m${m.id}`, name: m.name, active: m.active, memberId: m.id });
   return [
