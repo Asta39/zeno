@@ -67,12 +67,13 @@ function withinDays(d: string, today: string, window: number): boolean {
   return age >= 0 && age <= window;
 }
 
-const isExpired = (q: BoardQuote, today: string) => q.status === "open" && q.validUntil !== null && day(q.validUntil) < day(today);
+/** The fields the quote-outcome rule reads; a BoardQuote has them all. */
+export type DecidableQuote = { status: string; date: string; decidedAt: string | null; validUntil: string | null; invoice: { status: string } | null };
 
-type Outcome = { won: boolean; on: string } | null;
+const isExpired = (q: DecidableQuote, today: string) => q.status === "open" && q.validUntil !== null && day(q.validUntil) < day(today);
 
 /** How a quote was decided and the date it counts from, or null if it is still undecided. */
-function decision(q: BoardQuote, today: string): Outcome {
+export function quoteDecision(q: DecidableQuote, today: string): { won: boolean; on: string } | null {
   if (isExpired(q, today)) return { won: false, on: day(q.validUntil!) };
   const on = day(q.decidedAt ?? q.date);
   if (q.status === "declined") return { won: false, on };
@@ -159,7 +160,7 @@ export function headline(quotes: BoardQuote[], today: string): {
     if (col === "sent") { openCents += q.netCents; openCount++; }
     if (col === "won") wonThisMonthCents += q.invoice!.netCents;
 
-    const d = decision(q, today);
+    const d = quoteDecision(q, today);
     if (!d || !withinDays(d.on, today, DECIDED_WINDOW_DAYS)) continue;
     decided++;
     if (d.won) {
