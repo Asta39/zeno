@@ -43,6 +43,8 @@ export const MODULES: { key: string; label: string }[] = [
   { key: "vat3", label: "iTax VAT3" },
   { key: "accountant", label: "Accountant (ledger)" },
   { key: "reports", label: "Reports" },
+  { key: "kpis_own", label: "Own KPIs (their own sales, collections and quotes scorecard)" },
+  { key: "kpis_team", label: "Staff KPIs (every salesperson's scorecard and the side-by-side comparison)" },
   { key: "settings", label: "Settings" },
   { key: "staff", label: "Staff & roles" },
   { key: "can_payout", label: "Gateway Payouts" },
@@ -54,7 +56,7 @@ const ALL = MODULES.map((m) => m.key);
 export const DEFAULT_ROLE_PERMS: Record<Role, string[]> = {
   admin: ALL,
   accountant: ALL.filter((k) => !["staff", "settings", "can_payout", "marketing_approve"].includes(k)),
-  sales: ["dashboard", "dashboard_metrics", "financials", "contacts", "pipeline", "quotes", "quote_templates", "invoices", "invoice_templates", "credit_notes", "items", "expense_claims", "leave_requests"],
+  sales: ["dashboard", "dashboard_metrics", "financials", "contacts", "pipeline", "quotes", "quote_templates", "invoices", "invoice_templates", "credit_notes", "items", "expense_claims", "leave_requests", "kpis_own"],
   hr: ["dashboard", "dashboard_metrics", "financials", "contacts", "reports", "payroll", "expense_claims", "leave_requests", "announcements"],
   inventory: ["dashboard", "dashboard_metrics", "financials", "items", "purchase_orders", "bills", "contacts", "expense_claims", "leave_requests"],
   staff: ["dashboard", "dashboard_metrics", "expense_claims", "leave_requests"],

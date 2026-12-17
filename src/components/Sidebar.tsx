@@ -25,8 +25,9 @@ type ModuleKey = "crm" | "accounting" | "payroll";
 
 const groups: {
   label: string | null;
-  /** `unlessPerm`: hidden from anyone who has that permission (they reach it another way). */
-  items: { href: string; label: string; icon: AppIconName; perm: string; module?: ModuleKey; unlessPerm?: string }[];
+  /** `unlessPerm`: hidden from anyone who has that permission (they reach it another way).
+   *  `anyOf`: shown when any of these permissions is held (used instead of `perm`). */
+  items: { href: string; label: string; icon: AppIconName; perm: string; module?: ModuleKey; unlessPerm?: string; anyOf?: string[] }[];
 }[] = [
   {
     label: null,
@@ -77,6 +78,7 @@ const groups: {
       { href: "/accounting/prepaid", label: "Prepaid & Deposits", icon: "clock", perm: "accountant", module: "accounting" },
       { href: "/analytics", label: "Analytics", icon: "chart-bar", perm: "reports", module: "accounting" },
       { href: "/reports", label: "Reports", icon: "trending-up", perm: "reports", module: "accounting" },
+      { href: "/reports/kpis", label: "My KPIs", icon: "chart-bar", perm: "kpis_own", anyOf: ["kpis_own", "kpis_team"], module: "accounting", unlessPerm: "reports" },
     ],
   },
   {
@@ -145,6 +147,7 @@ export function Sidebar({ orgName, orgEmail, logoUrl, perms, roleLabel, timeTrac
         if (it.perm === "__admin_only") return !!isAdmin;
         if (it.module && !moduleOn[it.module]) return false;
         if (it.unlessPerm && (!allowed || allowed.has(it.unlessPerm))) return false;
+        if (it.anyOf) return !allowed || it.anyOf.some((k) => allowed.has(k));
         return !allowed || allowed.has(it.perm);
       }),
     }))

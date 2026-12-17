@@ -5,7 +5,11 @@ import { useState } from "react";
 
 const field = "rounded-md border border-[var(--color-ink-200)] px-2 py-1.5 bg-white text-[13px]";
 
-/** Period and comparison pickers for the KPI scorecard; changes apply at once. */
+/**
+ * Period, comparison and (on the KPI scorecard) staff pickers; changes apply
+ * at once. The Staff select shows only when there are two or more options;
+ * its value `""` means Whole business. Every change keeps the other picks.
+ */
 export function KpiFilters({
   period,
   compare,
@@ -13,6 +17,8 @@ export function KpiFilters({
   to,
   periods,
   compares,
+  staffOptions = [],
+  staff = "",
 }: {
   period: string;
   compare: string;
@@ -20,6 +26,8 @@ export function KpiFilters({
   to: string;
   periods: { key: string; label: string }[];
   compares: { key: string; label: string }[];
+  staffOptions?: { value: string; label: string }[];
+  staff?: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -27,12 +35,14 @@ export function KpiFilters({
   const [f, setF] = useState(from);
   const [t, setT] = useState(to);
 
-  const go = (next: { period?: string; compare?: string; from?: string; to?: string }) => {
+  const go = (next: { period?: string; compare?: string; from?: string; to?: string; staff?: string }) => {
     const q = new URLSearchParams({ period: next.period ?? p, compare: next.compare ?? compare });
     if ((next.period ?? p) === "custom") {
       q.set("from", next.from ?? f);
       q.set("to", next.to ?? t);
     }
+    const s = next.staff ?? staff;
+    if (s) q.set("staff", s);
     router.push(`${pathname}?${q}`);
   };
 
@@ -66,6 +76,14 @@ export function KpiFilters({
           {compares.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
         </select>
       </label>
+      {staffOptions.length > 1 && (
+        <label className="flex flex-col gap-1">
+          <span className="text-[11.5px] text-[var(--color-ink-500)]">Staff</span>
+          <select className={field} value={staff} onChange={(e) => go({ staff: e.target.value })}>
+            {staffOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </label>
+      )}
     </div>
   );
 }
