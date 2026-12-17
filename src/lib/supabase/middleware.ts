@@ -22,6 +22,9 @@ const PUBLIC_PATHS = [
   "/api/purchase-request",
   // Public demo company entry/exit (docs/DEMO-SANDBOX.md)
   "/demo",
+  // SMS opt-out links (the signed code is the key). src/middleware.ts
+  // rate-limits and returns before reaching here; this is the backstop.
+  "/s/",
 ];
 
 /** Exact-match public paths — startsWith would also match every real app

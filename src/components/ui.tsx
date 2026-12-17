@@ -67,6 +67,7 @@ const pillStyles: Record<string, string> = {
   sent: "bg-blue-50 text-blue-700",
   partial: "bg-amber-50 text-amber-700",
   overdue: "bg-red-50 text-red-700",
+  expired: "bg-[var(--color-ink-100)] text-[var(--color-ink-500)]",
   paid: "bg-emerald-50 text-emerald-700",
   accepted: "bg-emerald-50 text-emerald-700",
   converted: "bg-violet-50 text-violet-700",
@@ -88,6 +89,7 @@ const pillLabels: Record<string, string> = {
   partial: "Partly paid",
   paid: "Paid",
   overdue: "Overdue",
+  expired: "Expired",
   accepted: "Accepted",
   converted: "Converted to invoice",
   merged: "Merged",
@@ -107,8 +109,12 @@ const creditNotePillLabels: Record<string, string> = {
   overdue: "Available",
 };
 
-export function StatusPill({ status, overdue, docType }: { status: string; overdue?: boolean; docType?: string }) {
-  const s = overdue && (status === "open" || status === "partial") ? "overdue" : status;
+/** `label` replaces the text while keeping the status's colour. */
+export function StatusPill({ status, overdue, docType, label }: { status: string; overdue?: boolean; docType?: string; label?: string }) {
+  // A quote's dueDate is its valid-until date: past it, an open quote has
+  // expired (nothing is owed), so it never reads as Overdue.
+  const late = overdue && (status === "open" || status === "partial");
+  const s = late ? (docType === "quote" ? "expired" : "overdue") : status;
   const labels = docType === "credit_note" ? creditNotePillLabels : pillLabels;
   return (
     <span
@@ -116,7 +122,7 @@ export function StatusPill({ status, overdue, docType }: { status: string; overd
         pillStyles[s] ?? pillStyles.draft
       }`}
     >
-      {labels[s] ?? pillLabels[s] ?? s}
+      {label ?? labels[s] ?? pillLabels[s] ?? s}
     </span>
   );
 }

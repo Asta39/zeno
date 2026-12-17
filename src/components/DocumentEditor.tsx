@@ -10,6 +10,7 @@ import { Tooltip } from "@/components/Tooltip";
 import { upsertDocumentAction, createItemFromLine, listCustomerInvoices, type DocLineInput } from "@/lib/actions";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { DimensionQtyInput } from "@/components/DimensionQtyInput";
+import { defaultValidUntil } from "@/lib/deals-board";
 
 type Option = { id: number; label: string };
 type ItemOption = {
@@ -171,7 +172,14 @@ export function DocumentEditor({
     initialData?.contactId ?? (defaultContactId && contacts.some((c) => c.id === defaultContactId) ? defaultContactId : "")
   );
   const [date, setDate] = useState(initialData?.date ?? todayISO());
-  const [dueDate, setDueDate] = useState(initialData?.dueDate ?? "");
+  // A new quote's "Valid until" starts 30 days after the quote date and
+  // follows that date until the user picks one. Existing quotes keep what
+  // they have (none means it never expires).
+  const autoValidUntil = type === "quote" && !initialData?.id && !initialData?.dueDate;
+  const [dueDate, setDueDate] = useState(
+    autoValidUntil ? defaultValidUntil(initialData?.date ?? todayISO()) : initialData?.dueDate ?? ""
+  );
+  const [dueDateFollowsDate, setDueDateFollowsDate] = useState(autoValidUntil);
   const [taxInclusive, setTaxInclusive] = useState(initialData?.taxInclusive ?? false);
   // Display currency for sales documents. Prices are typed in it; the books
   // get KES at the rate below.
@@ -491,12 +499,28 @@ export function DocumentEditor({
         )}
         <label className="block">
           <span className="text-[12px] font-medium text-[var(--color-ink-600)]">Date</span>
-          <input type="date" className={inputCls + " mt-1"} value={date} onChange={(e) => setDate(e.target.value)} />
+          <input
+            type="date"
+            className={inputCls + " mt-1"}
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value);
+              if (dueDateFollowsDate && e.target.value) setDueDate(defaultValidUntil(e.target.value));
+            }}
+          />
         </label>
-        {(type === "invoice" || type === "bill") && (
+        {(type === "invoice" || type === "bill" || type === "quote") && (
           <label className="block">
-            <span className="text-[12px] font-medium text-[var(--color-ink-600)]">Due date</span>
-            <input type="date" className={inputCls + " mt-1"} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            <span className="text-[12px] font-medium text-[var(--color-ink-600)]">{type === "quote" ? "Valid until" : "Due date"}</span>
+            <input
+              type="date"
+              className={inputCls + " mt-1"}
+              value={dueDate}
+              onChange={(e) => {
+                setDueDate(e.target.value);
+                setDueDateFollowsDate(false);
+              }}
+            />
           </label>
         )}
         {(type === "bill" || type === "expense") && (

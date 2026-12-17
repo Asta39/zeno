@@ -281,7 +281,9 @@ export function DocumentPdf({
   qrDataUrl?: string | null;
 }) {
   const s = makeStyles(org.brandColor || "#0f766e");
-  
+  // A quote's dueDate is how long the offer stands, not when payment is due.
+  const isQuote = doc.type === "quote";
+
   let template = "default";
   if (doc.type === "invoice") template = org.invoiceTemplate || "default";
   else if (doc.type === "quote") template = org.quoteTemplate || "default";
@@ -351,7 +353,7 @@ export function DocumentPdf({
 
               <View style={{ alignItems: "flex-end", marginTop: 16, lineHeight: 1.5 }}>
                 <Text style={{ textAlign: "right" }}>{dateLabels[doc.type] || "Date"}: {doc.date}</Text>
-                {doc.dueDate ? <Text style={{ textAlign: "right", marginTop: 2 }}>Due Date: {doc.dueDate}</Text> : null}
+                {doc.dueDate ? <Text style={{ textAlign: "right", marginTop: 2 }}>{isQuote ? "Valid until" : "Due Date"}: {doc.dueDate}</Text> : null}
                 <CreatedByLine doc={doc} style={{ textAlign: "right", marginTop: 2 }} />
               </View>
             </View>
@@ -385,7 +387,7 @@ export function DocumentPdf({
                </View>
                <View style={{ textAlign: "right", lineHeight: 1.5 }}>
                  <Text>Date: {doc.date}</Text>
-                 {doc.dueDate ? <Text>Due: {doc.dueDate}</Text> : null}
+                 {doc.dueDate ? <Text>{isQuote ? "Valid until" : "Due"}: {doc.dueDate}</Text> : null}
                  <StatusBadgeText doc={doc} />
                  <CreatedByLine doc={doc} />
                </View>
@@ -423,7 +425,7 @@ export function DocumentPdf({
                <View style={{ textAlign: "right", lineHeight: 1.5 }}>
                  <Text>No: <Text style={s.bold}>{doc.number}</Text></Text>
                  <Text>Date: {doc.date}</Text>
-                 {doc.dueDate ? <Text>Due: {doc.dueDate}</Text> : null}
+                 {doc.dueDate ? <Text>{isQuote ? "Valid until" : "Due"}: {doc.dueDate}</Text> : null}
                  <StatusBadgeText doc={doc} />
                  <CreatedByLine doc={doc} />
                </View>
@@ -450,7 +452,7 @@ export function DocumentPdf({
                <View style={s.metaRight}>
                  <Text>No: <Text style={s.bold}>{doc.number}</Text></Text>
                  <Text>Date: {doc.date}</Text>
-                 {doc.dueDate ? <Text>Due: {doc.dueDate}</Text> : null}
+                 {doc.dueDate ? <Text>{isQuote ? "Valid until" : "Due"}: {doc.dueDate}</Text> : null}
                  <StatusBadgeText doc={doc} />
                  <CreatedByLine doc={doc} />
                </View>
@@ -500,7 +502,7 @@ export function DocumentPdf({
               <Text style={{ textAlign: "right", fontSize: 10, color: org.brandColor, marginTop: 4, fontFamily: "Helvetica-Bold" }}>{doc.date}</Text>
               <View style={s.metaRight}>
                 <Text>No: <Text style={s.bold}>{doc.number}</Text></Text>
-                {doc.dueDate ? <Text>Due: {doc.dueDate}</Text> : null}
+                {doc.dueDate ? <Text>{isQuote ? "Valid until" : "Due"}: {doc.dueDate}</Text> : null}
                 <StatusBadgeText doc={doc} />
                 <CreatedByLine doc={doc} />
               </View>

@@ -29,7 +29,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
   const c = links.campaigns.find((x) => x.id === id);
   if (!c) notFound();
 
-  const r = campaignResults(data, links.promoCampaign, links.smsToCampaign).get(id);
+  const r = campaignResults(data, links.promoCampaign, links.smsToCampaign, today).get(id);
   const used = promoResults(data);
   const leads = data.contacts.filter((x) => x.campaignId === id).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   const spendDocs = data.spendDocs.filter((d) => d.campaignId === id).sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -82,6 +82,16 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
           {fmtMoney(r!.revenueFromLeadsCents)} from customers this campaign brought in, {fmtMoney(r!.revenueFromTagsCents)} from invoices tagged with it or its promo codes.
         </p>
       )}
+
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mb-6">
+        <Tile label="Quotes sent" value={String(r?.quotesSent ?? 0)} sub="Tagged with this campaign, or to its leads" />
+        {money && (
+          <>
+            <Tile label="Open quotes" value={fmtMoney(r?.openQuoteCents ?? 0)} sub="Waiting for an answer, net of VAT" />
+            <Tile label="Won from quotes" value={fmtMoney(r?.wonFromQuotesCents ?? 0)} sub="Invoices made from its quotes, net of VAT" />
+          </>
+        )}
+      </div>
 
       <section className="mb-6">
         <div className="flex items-center justify-between mb-3">

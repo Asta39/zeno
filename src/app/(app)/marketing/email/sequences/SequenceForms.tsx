@@ -3,13 +3,20 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveSequenceAction, setSequenceActiveAction, deleteSequenceAction, stopEnrollmentAction, type SequenceInput } from "@/lib/sequence-actions";
-import { SEQUENCE_TRIGGERS, MAX_STEPS, SMS_MAX, triggerOf, type StepInput } from "@/lib/sequences";
+import { SEQUENCE_TRIGGERS, MAX_STEPS, triggerOf, smsStepParts, type StepInput } from "@/lib/sequences";
+import { MAX_SMS_PARTS } from "@/lib/sms-marketing";
 import { MERGE_FIELDS } from "@/lib/email-marketing";
 import { field, labelCls, primaryBtn, quietBtn } from "../../social/styles";
 
 type Opt = { id: number; name: string };
 
-export function SequenceEditor({ initial, campaigns, promos, locked }: { initial: SequenceInput; campaigns: Opt[]; promos: { id: number; code: string }[]; locked: boolean }) {
+/**
+ * `business` and `optOutSample` (a link as long as a real opt-out link on this
+ * host) let SMS steps be counted exactly as the save checks them.
+ */
+export function SequenceEditor({ initial, campaigns, promos, locked, business, optOutSample }: {
+  initial: SequenceInput; campaigns: Opt[]; promos: { id: number; code: string }[]; locked: boolean; business: string; optOutSample: string;
+}) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   const [error, setError] = useState<string | null>(null);
@@ -22,6 +29,8 @@ export function SequenceEditor({ initial, campaigns, promos, locked }: { initial
   });
   const removeStep = (i: number) => setV((s) => ({ ...s, steps: s.steps.filter((_, k) => k !== i) }));
   const trig = triggerOf(v.trigger);
+  const forQuote = v.trigger === "quote_sent";
+  const smsContext = { business, promoCode: promos.find((p) => p.id === v.promoCodeId)?.code ?? null, link: optOutSample };
 
   return (
     <form
@@ -86,13 +95,21 @@ export function SequenceEditor({ initial, campaigns, promos, locked }: { initial
               <input className={field + " mb-2"} value={s.subject ?? ""} onChange={(e) => setStep(i, { subject: e.target.value })} placeholder="Subject" />
             )}
             <textarea className={field + ` ${s.channel === "email" ? "min-h-[140px]" : "min-h-[72px]"}`} value={s.body} onChange={(e) => setStep(i, { body: e.target.value })} placeholder={s.channel === "sms" ? "Hi {first_name}, …" : "Hi {first_name},\n\n…"} />
-            {s.channel === "sms" && <div className={`text-[11.5px] mt-1 ${s.body.length > SMS_MAX ? "text-[var(--color-bad)]" : "text-[var(--color-ink-400)]"}`}>{s.body.length}/{SMS_MAX} · {s.body.length > 160 ? "2 SMS" : "1 SMS"} before names are filled in</div>}
+            {s.channel === "email" && forQuote && <p className="text-[11.5px] mt-1 text-[var(--color-ink-500)]">Email steps only reach customers who agreed to marketing email. Most quote follow-ups go out by SMS.</p>}
+            {s.channel === "sms" && (() => {
+              const parts = smsStepParts(s.body, smsContext);
+              return (
+                <div className={`text-[11.5px] mt-1 ${parts > MAX_SMS_PARTS ? "text-[var(--color-bad)]" : "text-[var(--color-ink-400)]"}`}>
+                  Up to {parts} SMS with a long name and the opt-out link{parts > MAX_SMS_PARTS ? `. Keep it to ${MAX_SMS_PARTS}.` : ""}
+                </div>
+              );
+            })()}
           </li>
         ))}
       </ol>
       <div className="flex flex-wrap items-center gap-3 text-[12px] text-[var(--color-ink-500)]">
         {v.steps.length < MAX_STEPS && <button type="button" onClick={addStep} className={quietBtn}>Add message</button>}
-        <span>Merge fields: {MERGE_FIELDS.map((m) => `{${m.key}}`).join(" ")}</span>
+        <span>Merge fields: {[...MERGE_FIELDS.map((m) => `{${m.key}}`), ...(forQuote ? ["{quote_number}"] : [])].join(" ")}</span>
       </div>
       <p className="text-[11.5px] text-[var(--color-ink-400)]">Email goes only to people who agreed to marketing. SMS skips anyone who opted out. Everyone gets at most one message a day from a follow-up.</p>
       {error && <p className="text-[12.5px] text-[var(--color-bad)]">{error}</p>}

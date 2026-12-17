@@ -8,6 +8,7 @@ import {
   campaignResults,
   promoResults,
   sourceBreakdown,
+  smsReachedProvider,
   MARKETING_KPIS,
   type MarketingData,
   type MkContact,
@@ -28,7 +29,7 @@ function build(contacts: MkContact[], invoices: MkInvoice[], extra: Partial<Mark
   const sorted = [...invoices].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id));
   const firstInvoice = new Map<number, string>();
   for (const i of sorted) if (i.contactId && !firstInvoice.has(i.contactId)) firstInvoice.set(i.contactId, i.date);
-  return { contacts, invoices: sorted, firstInvoice, spendByDay: [], spendDocs: [], sms: [], clicks: [], formSignups: [], posts: [], followers: [], sends: [], ...extra };
+  return { contacts, invoices: sorted, firstInvoice, spendByDay: [], spendDocs: [], sms: [], clicks: [], formSignups: [], posts: [], followers: [], sends: [], quotes: [], ...extra };
 }
 
 test("normalizeSource maps the spellings people actually type", () => {
@@ -151,7 +152,7 @@ test("each invoice credits one campaign: its own tag beats the customer's first 
       sms: [{ date: "2026-11-01", ok: true, smsCampaignId: 99 }, { date: "2026-11-01", ok: false, smsCampaignId: 99 }],
     },
   );
-  const r = campaignResults(data, new Map([[7, 20]]), new Map([[99, 10]]));
+  const r = campaignResults(data, new Map([[7, 20]]), new Map([[99, 10]]), "2026-11-30");
   assert.deepEqual(
     { leads: r.get(10)!.leads, won: r.get(10)!.customersWon, rev: r.get(10)!.revenueCents, sms: r.get(10)!.smsSent },
     { leads: 2, won: 1, rev: 1_000, sms: 1 },
@@ -171,4 +172,19 @@ test("source breakdown counts leads, first purchases and sales per source", () =
   const ig = rows.find((r) => r.source === "Instagram")!;
   assert.deepEqual({ leads: ig.leads, customers: ig.customers, rev: ig.revenueCents }, { leads: 1, customers: 1, rev: 170 });
   assert.equal(rows.find((r) => r.source === "Not known")!.leads, 1);
+});
+
+test("smsReachedProvider: only texts that went to the SMS provider count as attempted", () => {
+  const at = "2026-11-01T09:00:00.000Z";
+  assert.equal(smsReachedProvider({ status: "sent", sentAt: at, logged: true }), true);
+  // No answer from the provider: it was attempted (and may have arrived).
+  assert.equal(smsReachedProvider({ status: "unknown", sentAt: at, logged: false }), true);
+  assert.equal(smsReachedProvider({ status: "sending", sentAt: at, logged: false }), true);
+  // The provider said no: a marketing_sends row was written.
+  assert.equal(smsReachedProvider({ status: "failed", sentAt: at, logged: true }), true);
+  // Failed before sending (opted out, contact removed, too long): no marketing_sends row.
+  assert.equal(smsReachedProvider({ status: "failed", sentAt: at, logged: false }), false);
+  assert.equal(smsReachedProvider({ status: "pending", sentAt: null, logged: false }), false);
+  // The old one-shot sender always called the provider and left failed rows without a sent_at.
+  assert.equal(smsReachedProvider({ status: "failed", sentAt: null, logged: false }), true);
 });

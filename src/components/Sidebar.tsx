@@ -25,7 +25,8 @@ type ModuleKey = "crm" | "accounting" | "payroll";
 
 const groups: {
   label: string | null;
-  items: { href: string; label: string; icon: AppIconName; perm: string; module?: ModuleKey }[];
+  /** `unlessPerm`: hidden from anyone who has that permission (they reach it another way). */
+  items: { href: string; label: string; icon: AppIconName; perm: string; module?: ModuleKey; unlessPerm?: string }[];
 }[] = [
   {
     label: null,
@@ -41,7 +42,8 @@ const groups: {
     items: [
       { href: "/contacts", label: "Customers & Vendors", icon: "users", perm: "contacts", module: "crm" },
       { href: "/marketing", label: "Marketing", icon: "trending-up", perm: "marketing", module: "crm" },
-      { href: "/campaigns", label: "SMS Campaigns", icon: "megaphone", perm: "campaigns", module: "crm" },
+      // SMS lives under Marketing → SMS; this is only for people with SMS but not the Marketing hub.
+      { href: "/marketing/sms", label: "SMS Campaigns", icon: "chat", perm: "campaigns", module: "crm", unlessPerm: "marketing" },
       { href: "/pipeline", label: "Deals", icon: "kanban", perm: "pipeline", module: "crm" },
       { href: "/sales/quotes", label: "Quotes", icon: "file-pen", perm: "quotes", module: "crm" },
       { href: "/sales/quote-templates", label: "Quote Templates", icon: "clipboard", perm: "quote_templates", module: "crm" },
@@ -142,6 +144,7 @@ export function Sidebar({ orgName, orgEmail, logoUrl, perms, roleLabel, timeTrac
         if (it.href === "/time-tracking" && !timeTrackingEnabled) return false;
         if (it.perm === "__admin_only") return !!isAdmin;
         if (it.module && !moduleOn[it.module]) return false;
+        if (it.unlessPerm && (!allowed || allowed.has(it.unlessPerm))) return false;
         return !allowed || allowed.has(it.perm);
       }),
     }))

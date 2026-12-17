@@ -322,13 +322,12 @@ export default async function AnalyticsPage() {
           <Section title="Pipeline & Customers" />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <LockedCard locked={!has("standard")} planLabel={TIER_LABEL.standard}>
-              <Card title="Pipeline by stage" subtitle={pipeline ? `${pipeline.winRate}% win rate` : "58% win rate"}>
+              <Card title="Deals by stage" subtitle={`${pipeline ? pipeline.winRate : 58}% win rate, last 90 days`}>
                 <CategoryBarChart
                   data={(pipeline?.stages ?? [
-                    { stage: "lead", valueCents: 300000 }, { stage: "qualified", valueCents: 220000 },
-                    { stage: "proposal", valueCents: 150000 }, { stage: "negotiation", valueCents: 90000 },
-                    { stage: "won", valueCents: 60000 }, { stage: "lost", valueCents: 20000 },
-                  ]).map((s: any) => ({ label: s.stage, value: s.valueCents }))}
+                    { label: "Quote sent", valueCents: 300000 }, { label: "Accepted", valueCents: 150000 },
+                    { label: "Won", valueCents: 90000 }, { label: "Lost", valueCents: 20000 },
+                  ]).map((s) => ({ label: s.label, value: s.valueCents }))}
                   color={brand}
                 />
               </Card>

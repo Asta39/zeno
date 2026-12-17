@@ -1199,7 +1199,7 @@ async function _voidDoc(docId: number) {
 }
 
 async function _markQuote(docId: number, status: "accepted" | "declined") {
-  await db.update(documents).set({ status }).where(and(eq(documents.orgId, currentOrgId()), eq(documents.id, docId)));
+  await db.update(documents).set({ status, decidedAt: nowISO() }).where(and(eq(documents.orgId, currentOrgId()), eq(documents.id, docId)));
   if (status === "accepted") {
   }
   revalidatePath("/sales");
@@ -1286,7 +1286,7 @@ async function _convertQuoteToInvoiceInner(quote: typeof documents.$inferSelect,
   // "accepted" put it back in the set the atomic claim above treats as
   // convertible, so a second click (or a retried request) could claim it
   // again and generate a second, independent invoice from the same quote.
-  await db.update(documents).set({ status: "converted" }).where(and(eq(documents.orgId, currentOrgId()), eq(documents.id, quote.id)));
+  await db.update(documents).set({ status: "converted", decidedAt: nowISO() }).where(and(eq(documents.orgId, currentOrgId()), eq(documents.id, quote.id)));
   return invoiceId;
 }
 
@@ -1970,7 +1970,12 @@ export async function addActivity(contactId: number, kind: string, content: stri
 export async function saveDeal(data: Parameters<typeof _saveDeal>[0]) {
   return withOrg(() => _saveDeal(data));
 }
+/** Stages a hand-made deal can be moved to (the Deals page's "Deals added by hand"). */
+const DEAL_STAGES = ["lead", "qualified", "proposal", "negotiation", "won", "lost"];
 export async function moveDealStage(dealId: number, stage: string) {
+  const access = await getAccess();
+  if (!access?.perms.has("pipeline")) throw new Error("You don't have access to Deals");
+  if (!DEAL_STAGES.includes(stage)) throw new Error("Unknown deal stage");
   return withOrg(() => _moveDealStage(dealId, stage));
 }
 export async function saveItem(data: Parameters<typeof _saveItem>[0]) {

@@ -2,26 +2,22 @@ import { db, smsSettings } from "@/db";
 import { eq } from "drizzle-orm";
 import { decryptConfig } from "@/lib/payments/crypto";
 import { sendViaAdvanta } from "./advanta";
+import { normalizeKePhone } from "./phone";
+
+export { normalizeKePhone };
 
 export interface SmsResult {
   ok: boolean;
   providerRef?: string;
   error?: string;
+  /** The request timed out or was aborted after it may have reached the
+   *  provider, so the text may have been delivered. Never retry these. */
+  uncertain?: boolean;
 }
 
 export interface SmsProviderConfig {
   provider: string;
   config: any; // decrypted provider credentials
-}
-
-/** Kenyan MSISDN → 2547XXXXXXXX / 2541XXXXXXXX. Returns null if not a valid KE mobile. */
-export function normalizeKePhone(raw: string): string | null {
-  const digits = raw.replace(/\D/g, "");
-  let n = digits;
-  if (n.startsWith("0")) n = "254" + n.slice(1);
-  else if (n.startsWith("7") || n.startsWith("1")) n = "254" + n;
-  if (!/^254(7|1)\d{8}$/.test(n)) return null;
-  return n;
 }
 
 export async function getOrgSmsConfig(orgId: number): Promise<SmsProviderConfig | null> {

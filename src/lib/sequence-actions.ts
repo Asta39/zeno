@@ -10,8 +10,10 @@ import { logAudit } from "@/lib/audit";
 import { nowISO } from "@/lib/money";
 import { getOrgSmsConfig } from "@/lib/sms";
 import { senderFor } from "@/lib/marketing-mailer";
-import { triggerOf, validateSteps, type StepInput } from "@/lib/sequences";
+import { triggerOf, validateSteps, quoteFieldMisused, type StepInput } from "@/lib/sequences";
 import { unfilledFields } from "@/lib/email-marketing";
+import { sampleOptOutLink } from "@/lib/sms-marketing";
+import { optOutHost } from "@/lib/sms-opt-out";
 
 type Result<T = object> = ({ error?: undefined } & T) | { error: string };
 const fail = (e: unknown, fallback: string) => ({ error: e instanceof Error ? e.message : fallback });
@@ -42,8 +44,6 @@ export async function saveSequenceAction(input: SequenceInput): Promise<Result<{
       if (!name) throw new Error("Give it a name");
       if (!triggerOf(input.trigger)) throw new Error("Pick what starts it");
       const steps = input.steps.map((s) => ({ ...s, delayDays: Math.round(Number(s.delayDays)), subject: s.channel === "email" ? s.subject?.trim() || null : null, body: s.body.trim() }));
-      const bad = validateSteps(steps);
-      if (bad) throw new Error(bad);
       if (input.marketingCampaignId) {
         const [c] = await db.select({ id: marketingCampaigns.id }).from(marketingCampaigns).where(and(eq(marketingCampaigns.orgId, orgId), eq(marketingCampaigns.id, input.marketingCampaignId)));
         if (!c) throw new Error("Campaign not found");
@@ -54,6 +54,10 @@ export async function saveSequenceAction(input: SequenceInput): Promise<Result<{
         if (!p) throw new Error("Promo code not found");
         promoCode = p.code;
       }
+      // SMS steps are counted as they'll go out: merge fields at their longest, plus the opt-out link.
+      const sms = { business: (await getOrg()).name, promoCode, link: sampleOptOutLink(await optOutHost()) };
+      const bad = validateSteps(steps, sms) ?? quoteFieldMisused(input.trigger, steps);
+      if (bad) throw new Error(bad);
       const missing = unfilledFields(steps.map((s) => `${s.subject ?? ""} ${s.body}`).join(" "), { promoCode });
       if (missing.length) throw new Error(`A message uses ${missing.join(", ")} but no promo code is picked`);
 
@@ -61,6 +65,12 @@ export async function saveSequenceAction(input: SequenceInput): Promise<Result<{
         const values = { name: name.slice(0, 120), trigger: input.trigger, marketingCampaignId: input.marketingCampaignId || null, promoCodeId: input.promoCodeId || null };
         let id = input.id;
         if (id) {
+          // Enrolments were made under the old trigger (quote follow-ups carry a quote): don't change what started them.
+          const [cur] = await tx.select({ trigger: marketingSequences.trigger }).from(marketingSequences).where(and(eq(marketingSequences.orgId, orgId), eq(marketingSequences.id, id)));
+          if (cur && cur.trigger !== input.trigger) {
+            const [someone] = await tx.select({ id: sequenceEnrollments.id }).from(sequenceEnrollments).where(and(eq(sequenceEnrollments.orgId, orgId), eq(sequenceEnrollments.sequenceId, id))).limit(1);
+            if (someone) throw new Error("This sequence already has people in it. Make a new one to use a different trigger.");
+          }
           const res = await tx.update(marketingSequences).set(values).where(and(eq(marketingSequences.orgId, orgId), eq(marketingSequences.id, id))).returning({ id: marketingSequences.id, active: marketingSequences.active });
           if (!res.length) throw new Error("Follow-up not found");
           // Existing steps keep their ids (and their send history) in order; extras are added or removed.
