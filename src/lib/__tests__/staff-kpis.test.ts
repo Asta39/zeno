@@ -65,8 +65,12 @@ test("attributeDoc: a member renamed after creating a document still matches by 
   assert.equal(attributeDoc({ createdByMemberId: 9, createdByName: "Wanjiku Old Surname" }, ctx), "m9");
 });
 
-test("attributeDoc: names are case-sensitive; blank names are Not recorded; a member name beats the org name", () => {
-  assert.equal(attributeDoc({ createdByMemberId: null, createdByName: "otieno" }, ctx), "n:otieno");
+test("attributeDoc: names ignore case; blank names are Not recorded; a member name beats the org name", () => {
+  assert.equal(attributeDoc({ createdByMemberId: null, createdByName: "otieno" }, ctx), "m5");
+  assert.equal(attributeDoc({ createdByMemberId: null, createdByName: "Luna Graphics LImited" }, ctx), "owner");
+  const blank: AttributionCtx = { members: [{ id: 4, name: "", email: "rep@luna.co.ke" }], orgName: "Luna Graphics Limited" };
+  assert.equal(attributeDoc({ createdByMemberId: null, createdByName: "rep@luna.co.ke" }, blank), "m4");
+  assert.equal(attributeDoc({ createdByMemberId: null, createdByName: "Someone" }, blank), "n:Someone");
   assert.equal(attributeDoc({ createdByMemberId: null, createdByName: "   " }, ctx), "none");
   const clash: AttributionCtx = { members: [{ id: 7, name: "Luna Graphics Limited" }], orgName: "Luna Graphics Limited" };
   assert.equal(attributeDoc({ createdByMemberId: null, createdByName: "Luna Graphics Limited" }, clash), "m7");

@@ -25,15 +25,15 @@ const QUOTE_EXCLUDED = ["draft", "void", "merged"];
 const inv = alias(documents, "inv");
 
 /** The org's name (the owner's display name) and every member, active or not. One query. */
-async function loadRoster(): Promise<{ orgName: string; members: { id: number; name: string; active: boolean }[] }> {
+async function loadRoster(): Promise<{ orgName: string; members: { id: number; name: string; email: string; active: boolean }[] }> {
   const orgId = currentOrgId();
   const rows = await db
-    .select({ orgName: org.name, id: members.id, name: members.name, active: members.active })
+    .select({ orgName: org.name, id: members.id, name: members.name, email: members.email, active: members.active })
     .from(org)
     .leftJoin(members, eq(members.orgId, org.id))
     .where(eq(org.id, orgId));
-  const out: { id: number; name: string; active: boolean }[] = [];
-  for (const r of rows) if (r.id !== null) out.push({ id: r.id, name: r.name ?? "", active: r.active ?? false });
+  const out: { id: number; name: string; email: string; active: boolean }[] = [];
+  for (const r of rows) if (r.id !== null) out.push({ id: r.id, name: r.name ?? "", email: r.email ?? "", active: r.active ?? false });
   return { orgName: rows[0]?.orgName ?? "", members: out };
 }
 
@@ -112,22 +112,15 @@ export async function loadStaffFacts(to: string, today: string): Promise<{ facts
   // in the builder, because their invoice isn't in `invoices`.
   const paymentFacts: StaffFacts["payments"] = paymentRows.map((r) => ({ invoiceId: r.invoiceId, date: r.date, amountCents: r.amountCents }));
 
-  // One row per quote and invoice made from it: keep the earliest non-void
-  // invoice, else any (a voided one, which makes the quote lost).
+  // One row per quote and invoice made from it. Like the Deals board
+  // (deals-data.ts), the quote's invoice is the most recent one made from it
+  // (highest id), whatever its status.
   const quoteById = new Map<number, { row: (typeof quoteRows)[number]; invoice: { id: number; status: string } | null }>();
   for (const r of quoteRows) {
     const made = r.invoiceId !== null && r.invoiceStatus !== null ? { id: r.invoiceId, status: r.invoiceStatus } : null;
     const cur = quoteById.get(r.id);
-    if (!cur) {
-      quoteById.set(r.id, { row: r, invoice: made });
-      continue;
-    }
-    if (!made) continue;
-    const have = cur.invoice;
-    const better = !have
-      || (have.status === "void" && made.status !== "void")
-      || ((have.status === "void") === (made.status === "void") && made.id < have.id);
-    if (better) cur.invoice = made;
+    if (!cur) quoteById.set(r.id, { row: r, invoice: made });
+    else if (made && (!cur.invoice || made.id > cur.invoice.id)) cur.invoice = made;
   }
 
   const quotes: StaffFacts["quotes"] = [...quoteById.values()].map(({ row: r, invoice }) => ({

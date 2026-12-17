@@ -27,25 +27,29 @@ export interface Person {
 }
 
 export interface AttributionCtx {
-  members: { id: number; name: string }[];
+  /** `email` is what a member with a blank name was recorded as (getAccess falls back to it). */
+  members: { id: number; name: string; email?: string }[];
   orgName: string;
 }
 
 /**
  * The creator of a document, in order: the member id; else a member whose
- * name matches (trimmed, case-sensitive; the lowest id when names repeat);
- * else the org name → owner; else a name-only person; else Not recorded.
+ * name matches (trimmed, ignoring case; a blank-named member matches by their
+ * email; the lowest id when names repeat); else the org name → owner; else a
+ * name-only person; else Not recorded.
  */
 export function attributeDoc(doc: { createdByMemberId: number | null; createdByName: string | null }, ctx: AttributionCtx): PersonKey {
   if (doc.createdByMemberId !== null) return `m${doc.createdByMemberId}`;
   const name = doc.createdByName?.trim() ?? "";
   if (!name) return "none";
+  const key = name.toLowerCase();
   let match: number | null = null;
   for (const m of ctx.members) {
-    if (m.name.trim() === name && (match === null || m.id < match)) match = m.id;
+    const label = (m.name.trim() || m.email?.trim() || "").toLowerCase();
+    if (label && label === key && (match === null || m.id < match)) match = m.id;
   }
   if (match !== null) return `m${match}`;
-  if (name === ctx.orgName.trim()) return "owner";
+  if (key === ctx.orgName.trim().toLowerCase()) return "owner";
   return `n:${name}`;
 }
 
