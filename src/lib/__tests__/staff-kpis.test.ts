@@ -4,7 +4,7 @@ import { DEFAULT_ROLE_PERMS, MODULES } from "../access";
 import { quoteDecision } from "../deals-board";
 import {
   attributeDoc, buildStaffSnapshots, sumSnapshots, teamKeys, sortTeam, staffKpiByKey,
-  kpiViewFor, canSeeMoney,
+  kpiViewFor, canSeeMoney, memberIdOf,
   STAFF_KPIS, STAFF_KPI_GROUPS, TEAM_COLUMNS,
   type AttributionCtx, type KpiViewer, type Person, type StaffFacts, type StaffSnapshot,
 } from "../staff-kpis";
@@ -419,4 +419,31 @@ test("kpiViewFor: kpis_own with no member row and not owner has no self", () => 
   const t = kpiViewFor(viewer(["kpis_own", "kpis_team"], { memberId: null }), undefined, people)!;
   assert.deepEqual(t.view, { kind: "all" });
   assert.equal(t.self, null);
+});
+
+test("kpiViewFor: canOwn tells reports-only and reports + own apart", () => {
+  assert.equal(kpiViewFor(viewer(["reports"]), undefined, people)!.canOwn, false);
+  assert.equal(kpiViewFor(viewer(["reports"]), undefined, people)!.self, "m5"); // self kept for the title
+  assert.equal(kpiViewFor(viewer(["reports", "kpis_own"]), undefined, people)!.canOwn, true);
+  assert.equal(kpiViewFor(viewer(["reports", "kpis_own"], { memberId: null }), undefined, people)!.canOwn, false);
+  assert.equal(kpiViewFor({ isOwner: true, role: "admin", memberId: null, perms: new Set() }, undefined, people)!.canOwn, true);
+  assert.equal(kpiViewFor(viewer(["kpis_team"]), undefined, people)!.canOwn, false);
+  assert.equal(kpiViewFor(viewer(["kpis_own"]), undefined, people)!.canOwn, true);
+});
+
+test("kpiViewFor: member keys are capped at 9 digits", () => {
+  const v = viewer(["kpis_team"]);
+  assert.deepEqual(kpiViewFor(v, "m123456789", people)!.view, { kind: "person", key: "m123456789" });
+  assert.deepEqual(kpiViewFor(v, "m1234567890", people)!.view, { kind: "all" });
+  assert.deepEqual(kpiViewFor(v, "m" + "9".repeat(5000), people)!.view, { kind: "all" });
+  assert.deepEqual(kpiViewFor(v, "m012", people)!.view, { kind: "all" });
+});
+
+test("memberIdOf: numeric id for member keys, null otherwise", () => {
+  assert.equal(memberIdOf("m12"), 12);
+  assert.equal(memberIdOf("m123456789"), 123456789);
+  assert.equal(memberIdOf("owner"), null);
+  assert.equal(memberIdOf("n:Old Name"), null);
+  assert.equal(memberIdOf("none"), null);
+  assert.equal(memberIdOf("unlinked"), null);
 });

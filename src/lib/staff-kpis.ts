@@ -255,12 +255,13 @@ const holds = (v: KpiViewer, perm: string) => v.isOwner || v.role === "admin" ||
 
 /**
  * A `staff` URL value read as a person's scorecard key: `m<id>`, `owner` or
- * `n:<name>` (name trimmed, not blank). Anything else (including `none`,
+ * `n:<name>` (name trimmed, not blank). Member ids are capped at 9 digits
+ * (no leading zero) so a huge value can't become a lossy number downstream. Anything else (including `none`,
  * `unlinked` and `all`) is not a person.
  */
 function personKeyFromParam(p: string): PersonKey | null {
   if (p === "owner") return "owner";
-  if (/^m[1-9]\d*$/.test(p)) return p as `m${number}`;
+  if (/^m[1-9]\d{0,8}$/.test(p)) return p as `m${number}`;
   if (p.startsWith("n:")) {
     const name = p.slice(2).trim();
     return name ? `n:${name}` : null;
@@ -270,7 +271,9 @@ function personKeyFromParam(p: string): PersonKey | null {
 
 /**
  * Which KPI view a viewer gets for a `staff` URL value, and which views they
- * may pick (the spec's "who sees what" table). Null when they hold none of
+ * may pick (the spec's "who sees what" table). `self` is the viewer's own
+ * key whatever their perms (for the "My KPIs" title); `canOwn` says whether
+ * they may pick it (kpis_own and a self key). Null when they hold none of
  * `reports`, `kpis_own` and `kpis_team`, or only `kpis_own` with no member
  * row to call their own; the page then redirects home.
  *
@@ -284,17 +287,18 @@ export function kpiViewFor(
   viewer: KpiViewer,
   staffParam: string | undefined,
   people: Person[],
-): { view: KpiView; canBusiness: boolean; canTeam: boolean; self: PersonKey | null } | null {
+): { view: KpiView; canBusiness: boolean; canTeam: boolean; canOwn: boolean; self: PersonKey | null } | null {
   void people; // keys outside `people` are deliberately allowed (see above)
   const canBusiness = holds(viewer, "reports");
   const canTeam = holds(viewer, "kpis_team");
-  const canOwn = holds(viewer, "kpis_own");
   const self: PersonKey | null = viewer.isOwner ? "owner" : viewer.memberId !== null ? `m${viewer.memberId}` : null;
+  // May open their own scorecard: holds kpis_own and has a key to call their own.
+  const canOwn = holds(viewer, "kpis_own") && self !== null;
 
   let landing: KpiView;
   if (canBusiness) landing = { kind: "business" };
   else if (canTeam) landing = { kind: "all" };
-  else if (canOwn && self) landing = { kind: "person", key: self };
+  else if (canOwn) landing = { kind: "person", key: self! };
   else return null;
 
   const p = staffParam ?? "";
@@ -305,7 +309,12 @@ export function kpiViewFor(
     const key = personKeyFromParam(p);
     if (key && (canTeam || (canOwn && key === self))) view = { kind: "person", key };
   }
-  return { view, canBusiness, canTeam, self };
+  return { view, canBusiness, canTeam, canOwn, self };
+}
+
+/** The numeric member id of an `m<id>` key; null for every other key. */
+export function memberIdOf(key: PersonKey): number | null {
+  return /^m\d+$/.test(key) ? Number(key.slice(1)) : null;
 }
 
 /** Money KPIs in the staff views: the owner, admins, or anyone with `financials`. */
